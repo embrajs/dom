@@ -1,10 +1,10 @@
 {
-  "name": "@embra/template",
+  "name": "@embra/dom",
   "version": "0.1.0",
-  "description": "Collection of common utilities.",
+  "description": "Fine-grained reactive DOM primitives, built for AI agents.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/embrajs/template.git"
+    "url": "git+https://github.com/embrajs/dom.git"
   },
   "type": "module",
   "exports": {
@@ -35,9 +35,7 @@
     "check": "npm run lint:fix && npm run ts-check && npm run test:coverage && npm run build",
     "release": "commit-and-tag-version"
   },
-  "keywords": [
-    "template"
-  ],
+  "keywords": [],
   "maintainers": [
     {
       "name": "CRIMX",
