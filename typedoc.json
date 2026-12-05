@@ -1,13 +1,29 @@
 {
   "$schema": "https://typedoc.org/schema.json",
+  "categoryOrder": ["Core", "Bindings & Events", "Utilities", "Types", "*"],
   "cleanOutputDir": true,
   "customCss": "./assets/docs.css",
   "entryPoints": ["./src/index.ts"],
   "excludeInternal": true,
   "excludePrivate": true,
   "excludeProtected": true,
+  "externalSymbolLinkMappings": {
+    "@embra/reactivity": {
+      "*": "https://embrajs.github.io/reactivity/"
+    },
+    "@embra/disposable": {
+      "*": "https://embrajs.github.io/disposable/"
+    }
+  },
   "hideGenerator": true,
   "includeVersion": true,
+  "navigation": {
+    "includeCategories": true,
+    "includeGroups": false
+  },
   "out": "docs",
+  "validation": {
+    "notExported": false
+  },
   "visibilityFilters": {}
 }

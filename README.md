@@ -6,13 +6,206 @@
 [![Coverage Status](https://embrajs.github.io/dom/coverage-badges/@embra/dom.svg)](https://embrajs.github.io/dom/coverage/)
 [![minified-size](https://deno.bundlejs.com/badge?q=@embra/dom&treeshake=[*])](https://deno.bundlejs.com/?q=@embra/dom&treeshake=[*])
 
-Fine-grained reactive DOM primitives, built for AI agents.
+Fine-grained reactive DOM primitives built on `@embra/reactivity` and `@embra/disposable`, designed for lightweight tools, complex interactive widgets, and AI agents.
+
+## Features
+
+- **Native real DOM, zero wrappers**: Every `h(...)` call returns a standard `HTMLElement`, and `h.when` / `h.match` / `h.each` return native `DocumentFragment`s—no virtual DOM, JSX compiler, or node wrapper layer.
+- **Fine-grained updates on real elements**: Bind attributes, classes, styles, properties, text, events, and two-way form controls straight from `@embra/reactivity`, or wire existing DOM nodes directly via `bind` and `listen`.
+- **Self-owning, leak-free lifecycle**: Each component owns an `@embra/disposable` `Scope` internally and returns `{ el, dispose }` (`View`), composing upward automatically with zero scope drilling across components.
+- **Zero-build and AI-agent ready**: Tree-shakeable pure ESM with strict selector-based TypeScript inference, dev-only leak and duplicate-key guards pruned in production, synchronous tests via `flush()` and `trackLeaks()`, and a bundled `llms.txt` reference.
 
 ## Install
 
+```sh
+npm add @embra/dom @embra/reactivity @embra/disposable
 ```
-npm add @embra/dom
+
+### For AI Agents
+
+- Install the Agent Skill:
+
+  ```sh
+  npx skills add embrajs/dom
+  ```
+
+- Or read the plain-text reference [llms.txt](https://embrajs.github.io/dom/llms.txt) (also bundled at `node_modules/@embra/dom/llms.txt`).
+
+## Quick Start
+
+```ts
+import { scope } from "@embra/disposable";
+import { derived, writable } from "@embra/reactivity";
+import { dom, mount, type View } from "@embra/dom";
+
+function Counter(): View<HTMLDivElement> {
+  const s = scope();
+  const h = dom(s);
+  const count$ = writable(0);
+
+  const root = h("div.counter", [
+    h("span", ["Count: ", count$]),
+    h(
+      "button",
+      {
+        props: { disabled: derived(count$, (n) => n >= 10) },
+        on: { click: () => count$.update((n) => n + 1) },
+      },
+      "+1",
+    ),
+  ]);
+
+  return { el: root, dispose: s.dispose };
+}
+
+const unmount = mount(document.body, Counter());
+
+// Disposes Counter's scope (signals + listeners) and removes <div> from document.body
+unmount();
 ```
+
+## Core Concepts
+
+### Building & Binding Real Elements (`dom` / `bind` / `listen`)
+
+`const h = dom(s)` binds element creation to your local `@embra/disposable` `Scope` (`scope()` or `scopeSet()`). `h(selector, spec?, children?)` parses `[tag][#id][.class...]` (defaulting to `div`), infers the exact `HTMLElementTagNameMap` type, and returns the native element directly. Every binding accepts either a static value or a reactive `Readable`:
+
+- `text`: sets `el.textContent` (`null` / `undefined` becomes `""`).
+- `classList`: token-level `el.classList` toggle map (`{ name: boolean | Readable }` or a `Readable` map, supporting whitespace-separated tokens; never clobbers selector classes).
+- `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map, passed as explicit CSS strings.
+- `attrs` / `props`: DOM attributes (`false`/`null`/`undefined` removes; `true` sets `""`; also accepts a `Readable` attribute map) and typed element properties (`disabled`, `hidden`, `tabIndex`, `className`).
+- `value` / `checked`: synchronous form bindings (`Readable` one-way, `Writable` two-way with IME handling and custom-setter snap-back).
+- `on`: event listeners cleaned up automatically when `s` disposes.
+- `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned disposer/disposable (or array of them) is registered on `s` automatically (ideal for inline `ResizeObserver`, canvas, or third-party widget setup).
+
+Because `h()` returns real native elements directly, capture references to nested elements inline with `let input: HTMLInputElement` (`input = h(...)`) without needing `!` or `ref`. Use standalone `bind(existingEl, spec)` and `listen(target, type, fn, opts?)` (both returning a `Disposer`) for pre-existing DOM nodes like `document.body` or `window`:
+
+```ts
+import { scope } from "@embra/disposable";
+import { derived, withSetter, writable } from "@embra/reactivity";
+import { bind, dom, listen, mount } from "@embra/dom";
+
+const s = scope();
+const h = dom(s);
+const raw$ = writable("10");
+const digits$ = withSetter(raw$, (v: string) => raw$.set(v.replace(/\D/g, "")));
+
+let input: HTMLInputElement;
+const root = h("div.field", [
+  (input = h("input.digits", {
+    attrs: { type: "text", placeholder: "Digits only" },
+    value: digits$, // Writable -> two-way sync + IME + snap-back on rejected input
+    classList: { empty: derived(raw$, (v) => v.length === 0) },
+    style: { "--chars": derived(raw$, (v) => String(v.length)) },
+  })),
+]);
+
+s.useAll([
+  mount(document.body, root),
+  bind(document.body, { attrs: { "data-ready": true } }),
+  listen(window, "keydown", (e) => {
+    if (e.key === "Escape") {
+      raw$.set("");
+      input.focus();
+    }
+  }),
+]);
+```
+
+### Conditional Views & Keyed Lists (`h.when` / `h.match` / `h.each`)
+
+Dynamic regions return native `DocumentFragment`s, own their child `Scope`s automatically (via `scopeOne` / `scopeMap`), and keep DOM alive whenever the active branch or key stays the same. Each callback receives its own scoped `h` parameter `(value$, h, ...)`—or can return any self-owning `View` component directly:
+
+- **`h.when(source$, render, fallback?)`**: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` stay mounted). Updates while present push into the narrowed `value$` without rebuilding DOM.
+- **`h.match(source$, cases | key | keyFn, ...)`**: matches primitive values directly (`h.match(tab$, { files: ..., search: ... })`), or switches by discriminant property name (`"status"`, auto-narrowing `value$`) / selector function while updating same-key changes in place.
+- **`h.each(source$, keyFn, render)`**: accepts `Readable<readonly T[]>` or `@embra/reactivity`'s `ReactiveList`. Each unique key renders once with `(item$, h, index$)`; untouched rows stay in place to preserve focus, scroll position, and CSS transitions.
+
+```ts
+import { scope } from "@embra/disposable";
+import { derived, reactiveList, writable } from "@embra/reactivity";
+import { dom, mount } from "@embra/dom";
+
+type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; count: number };
+
+const s = scope();
+const h = dom(s);
+const tab$ = writable<"files" | "search">("files");
+const state$ = writable<LoadState>({ status: "loading" });
+const todos = reactiveList([{ id: "a", title: "Write tests" }]);
+const selected$ = writable<{ id: string; title: string } | null>(null);
+
+const root = h("section.app", [
+  h.match(tab$, {
+    files: (bh) => bh("div.tab", "Files"),
+    search: (bh) => bh("div.tab", "Search"),
+  }),
+  h.match(state$, "status", {
+    loading: (_s$, bh) => bh("p", "Loading..."),
+    error: (err$, bh) => bh("p.error", { text: derived(err$, (e) => e.message) }),
+    ready: (r$, bh) => bh("p", [derived(r$, (r) => `${r.count} items`)]),
+  }),
+  h("ul.list", [
+    h.each(
+      todos,
+      (t) => t.id,
+      (todo$, rh, index$) => rh("li", [derived([todo$, index$], (t, i) => `${i + 1}. ${t.title}`)]),
+    ),
+  ]),
+  h.when(
+    selected$,
+    (item$, bh) => bh("aside", [derived(item$, (item) => item.title)]),
+    (fh) => fh("aside", "Select an item"),
+  ),
+]);
+
+s.use(mount(document.body, root));
+```
+
+### Composing Self-Owning Components & Imperative APIs (`View` / `mount`)
+
+Every component creates its own `const s = scope(); const h = dom(s);`, wires any browser APIs (`ResizeObserver`, canvas, pointer gestures, `listen(window, ...)`) directly onto native elements and `s`, and returns `{ el: root, dispose: s.dispose }`. Parent `h(...)`, `h.when` / `h.match` / `h.each`, and `mount()` automatically adopt child `View`s:
+
+```ts
+import { scope } from "@embra/disposable";
+import { derived, type Readable } from "@embra/reactivity";
+import { dom, mount, type View } from "@embra/dom";
+
+function DetailPanel(title$: Readable<string>): View<HTMLElement> {
+  const s = scope();
+  const h = dom(s);
+
+  const root = h(
+    "aside.detail",
+    {
+      ref: (el) => {
+        const ro = new ResizeObserver(() => {});
+        ro.observe(el);
+        return () => ro.disconnect();
+      },
+    },
+    [h("h3", { text: title$ })],
+  );
+
+  return { el: root, dispose: s.dispose };
+}
+
+// Composes directly inside h(...), h.when(...), or a React useEffect(() => mount(ref.current!, ...), [])
+const s = scope();
+const h = dom(s);
+const app = h("main", [DetailPanel(derived(title$, (t) => t.trim()))]);
+s.use(mount(document.body, app));
+```
+
+## Design Contracts
+
+- **Explicit `Readable` values only**: Reactive props and children accept `T | Readable<T>`, never arbitrary `() => T` thunks. Use `derived()` or `computed()` for derived values.
+- **Explicit CSS strings for `style`**: Numeric values are rejected by TypeScript so unitless properties like `opacity` or `z-index` never receive an accidental `px` suffix.
+- **No outer-`h` leaks in dynamic callbacks**: Always use the branch callback's own `h` parameter (or return a standalone `View`) inside `h.when` / `h.match` / `h.each`. Accidentally binding reactive state via an outer `h` throws immediately in development builds (pruned in production).
+- **Fail-fast dev checks & synchronous tests**: Invalid selectors and duplicate keys in `h.each` throw in development (pruned in production). Combine `@embra/reactivity`'s `flush()` with `@embra/disposable/debug`'s `trackLeaks()` for synchronous DOM and zero-leak assertions.
+
+## Documentation
+
+Full API documentation is available at [embrajs.github.io/dom](https://embrajs.github.io/dom).
 
 ## License
 
