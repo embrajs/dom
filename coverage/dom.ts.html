@@ -839,32 +839,32 @@ function toClass(v: any, track?: boolean): string | null {
 }
 &nbsp;
 // Dev-only tracker preventing outer `h` from leaking bindings into an active child branch callback.
-const devScopeIds = new WeakMap&lt;Scope, number&gt;();
-let devNextScopeId = 1;
-let devMinScopeId = 0;
+const dev_scopeIds = new WeakMap&lt;Scope, number&gt;();
+let dev_nextScopeId = 1;
+let dev_minScopeId = 0;
 &nbsp;
-function getDevScopeId(s: Scope): number {
-  let id = devScopeIds.get(s);
+function dev_getScopeId(s: Scope): number {
+  let id = dev_scopeIds.get(s);
   if (id === undefined) {
-    id = devNextScopeId++;
-    devScopeIds.set(s, id);
+    id = dev_nextScopeId++;
+    dev_scopeIds.set(s, id);
   }
   return id;
 }
 &nbsp;
 /** @internal */
-export function runInBranchScope&lt;R&gt;(sub: Scope, fn: () =&gt; R): R {
-  const prevMin = devMinScopeId;
-  devMinScopeId = getDevScopeId(sub);
+export function dev_runInBranchScope&lt;R&gt;(sub: Scope, fn: () =&gt; R): R {
+  const prevMin = dev_minScopeId;
+  dev_minScopeId = dev_getScopeId(sub);
   try {
     return fn();
   } finally {
-    devMinScopeId = prevMin;
+    dev_minScopeId = prevMin;
   }
 }
 &nbsp;
-function assertNotOuterScope(s: Scope): void {
-  if (devMinScopeId &amp;&amp; getDevScopeId(s) &lt; devMinScopeId) {
+function dev_assertNotOuterScope(s: Scope): void {
+  if (dev_minScopeId &amp;&amp; dev_getScopeId(s) &lt; dev_minScopeId) {
     throw new Error(
       "Outer `h` cannot register reactive bindings or child views inside a `when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
     );
@@ -895,7 +895,7 @@ function bindRecord&lt;T, V&gt;(
   s: Scope,
 ): void {
   if (isReadable(input)) {
-    __DEV__ &amp;&amp; assertNotOuterScope(s);
+    __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
     let prev = EMPTY;
     s.use(
       input.subscribe((map) =&gt; {
@@ -916,7 +916,7 @@ function bindRecord&lt;T, V&gt;(
     for (const key in input) {
       const val = input[key];
       if (isReadable(val)) {
-        __DEV__ &amp;&amp; assertNotOuterScope(s);
+        __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
         s.use(val.subscribe((v) =&gt; apply(target, key, v)));
       } else {
         apply(target, key, val);
@@ -927,7 +927,7 @@ function bindRecord&lt;T, V&gt;(
 &nbsp;
 function bindControl&lt;V&gt;(el: any, prop: "value" | "checked", val: MaybeReadable&lt;V&gt;, s: Scope): void {
   if (isReadable(val)) {
-    __DEV__ &amp;&amp; assertNotOuterScope(s);
+    __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
     let composing = false;
     const sync = (next: any) =&gt; {
       if (!composing &amp;&amp; el[prop] !== next) {
@@ -973,7 +973,7 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
       appendChildren(parent, item, s);
     }
   } else if (isReadable(child)) {
-    __DEV__ &amp;&amp; assertNotOuterScope(s);
+    __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
     // Write `parent.textContent` directly for a sole root `Readable` to avoid a JS `Text` wrapper and
     // `createTextNode` + `append` crossings; engines update single-text children in place (use `[child$]` with `ref` siblings).
     const target: Node = root ? parent : document.createTextNode("");
@@ -986,7 +986,7 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
       }),
     );
   } else if (isView(child)) {
-    __DEV__ &amp;&amp; assertNotOuterScope(s);
+    __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
     parent.append(s.use(child).el);
   } else {
     parent.append(child as Node | string);
@@ -1007,7 +1007,7 @@ function applySpec&lt;T extends Element&gt;(
     if (key === "class") {
       const initial = toClass(val);
       if (initial === null) {
-        __DEV__ &amp;&amp; assertNotOuterScope(s);
+        __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
         s.use(
           watch(() =&gt; {
             el.className = toClass(val, true) as string;
@@ -1024,13 +1024,13 @@ function applySpec&lt;T extends Element&gt;(
       for (const eventName in val) {
         const listener = val[eventName];
         if (listener) {
-          __DEV__ &amp;&amp; assertNotOuterScope(s);
+          __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
           s.use(listen(el, eventName, listener as EventListener));
         }
       }
     } else if (key !== "value" &amp;&amp; key !== "checked" &amp;&amp; key !== "ref") {
       if (isReadable(val)) {
-        __DEV__ &amp;&amp; assertNotOuterScope(s);
+        __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
         s.use(
           val.subscribe((v) =&gt; {
             (el as any)[key] = v;
@@ -1055,7 +1055,7 @@ function applySpec&lt;T extends Element&gt;(
   if (spec.ref) {
     const cleanup = spec.ref(el);
     if (cleanup != null) {
-      __DEV__ &amp;&amp; assertNotOuterScope(s);
+      __DEV__ &amp;&amp; dev_assertNotOuterScope(s);
       if (Array.isArray(cleanup)) {
         s.useAll(cleanup);
       } else {
@@ -1112,7 +1112,7 @@ function applySpec&lt;T extends Element&gt;(
  * @category Core
  */
 export function dom(parentScope: Scope): Dom {
-  __DEV__ &amp;&amp; getDevScopeId(parentScope);
+  __DEV__ &amp;&amp; dev_getScopeId(parentScope);
 &nbsp;
   function h&lt;T extends TagName&gt;(
     tag: T,
@@ -1149,7 +1149,7 @@ export function dom(parentScope: Scope): Dom {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-06T23:15:58.189Z
+                at 2026-12-06T23:19:19.603Z
             </div>
         <script src="prettify.js"></script>
         <script>
