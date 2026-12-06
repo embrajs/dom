@@ -1,7 +1,7 @@
 ---
 
 name: embra-dom
-description: Build reactive browser DOM interfaces on @embra/reactivity and @embra/disposable using dom(s), h, h.when, h.match, h.each, bind, listen, and mount.
+description: Build reactive browser DOM interfaces on @embra/reactivity and @embra/disposable using dom(s), h, h.when, h.match, h.each, listen, and mount.
 ---
 
 # @embra/dom
@@ -13,9 +13,9 @@ For exact TypeScript signatures and JSDoc, read `node_modules/@embra/dom/dist/in
 ## 1. Mental Model: Self-Owning `Scope` + Native Real DOM
 
 1. Each component creates its own `const s = scope()` (array-backed LIFO `Scope` from `@embra/disposable`, or `scopeSet()` when dynamic per-item removal is needed) and `const h = dom(s)`.
-2. `h(selector, spec?, children?)` creates and returns a **real native `HTMLElement`** directly; `h.when`, `h.match`, and `h.each` return **native `DocumentFragment`s**.
+2. `h(tag, spec?, children?)` creates and returns a **real native `HTMLElement`** directly; `h.when`, `h.match`, and `h.each` return **native `DocumentFragment`s**.
 3. Components return `{ el: root, dispose: s.dispose }` (`View`). Parent `h(...)`, `h.when`/`h.match`/`h.each`, and `mount(host, view)` automatically adopt child `View`s (do not double-register a child `View` with both `s.use(child)` and `h("div", [child])`).
-4. `mount(host, target)` returns an idempotent `Disposer` (removes mounted nodes and disposes `target` if it is a `View`). Works standalone or directly in React `useEffect(() => mount(ref.current!, App()), [])`.
+4. `mount(host, target)` returns an idempotent `ManagedDisposer` (removes mounted nodes, disposes `target` if it is a `View`, supports `using`, and auto-detaches from parent scopes on early unmount). Works standalone or directly in React `useEffect(() => mount(ref.current!, App()), [])`.
 
 ```ts
 import { scope } from "@embra/disposable";
@@ -27,7 +27,7 @@ function Counter(): View<HTMLDivElement> {
   const h = dom(s);
   const count$ = writable(0);
 
-  const root = h("div.counter", [
+  const root = h("div", { class: "counter" }, [
     h("span", ["Count: ", count$]),
     h(
       "button",
@@ -46,25 +46,24 @@ const unmount = mount(document.body, Counter());
 unmount();
 ```
 
-## 2. Selectors, Bindings, Events, and Form Inputs
+## 2. Elements, Bindings, Events, and Form Inputs
 
-`h(selector, spec?, children?)` parses `[tag][#id][.class...]` (empty tag defaults to `div`) and infers the exact `HTMLElementTagNameMap` type. Use standalone `bind(existingEl, spec)` and `listen(target, type, fn, opts?)` (both returning `Disposer`) for pre-existing DOM nodes like `document.body` or `window`.
+`h(tag, spec?, children?)` takes any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or custom element tag (e.g. `"my-widget"`). `children` accepts a single child or arbitrarily nested static arrays (ignoring `null`/`undefined`/`false`, never nested `Readable`). Use `listen(target, type, fn, opts?)` (returning `Disposer`) for global or external `EventTarget`s like `window` or `document`, and `source$.subscribe(...)` directly when syncing reactive state onto pre-existing DOM nodes like `document.body`.
 
-Every binding option accepts a static value or a `Readable<T>` (never a `() => T` thunk):
+Every binding option accepts a static value or a `Readable<T>` (never a `() => T` thunk, and never a `Readable` nested inside another `Readable`):
 
-- `text`: `el.textContent` (`null` / `undefined` -> `""`).
-- `classList`: token-level `el.classList` toggle map (`{ tokens: boolean | Readable<boolean> }` or `Readable<Record<string, boolean>>`). Supports whitespace-separated token keys and never removes selector or unrelated classes.
+- `class`: sets `el.className` from strings, falsy values (`false`/`null`/`undefined`), boolean token maps (`{ active: active$ }`), and arbitrarily nested arrays (`["btn px-3", variant$, { active: active$ }]`). Static structures may mix single-level `Readable`s anywhere; `Readable<ClassValue>` values must return plain values (no nested `Readable`).
 - `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map. Explicit CSS strings (`"12px"`, `"50%"`, `"0.5"`), or `null`/`undefined`/`""` to remove.
 - `attrs`: per-attribute map or `Readable` attribute map (`false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify).
-- `props`: typed DOM properties (`disabled`, `hidden`, `tabIndex`, `indeterminate`, `className`).
-- `value` / `checked`: synchronous (`{ sync: true }`). Passing a `Writable` (including `withSetter()`) enables two-way sync, handles IME composition, uses `change` on `<select>`, and snaps DOM back when a custom setter clamps or rejects input.
+- `props`: typed DOM properties (`disabled`, `hidden`, `tabIndex`, `indeterminate`, `id`).
+- `value` / `checked`: synchronous (`{ sync: true }`). Applied after children so `<select>` initial values work naturally. Passing a `Writable` (including `withSetter()`) enables two-way sync, handles IME composition, uses `change` on `<select>`, and snaps DOM back when a custom setter clamps or rejects input.
 - `on`: event listeners cleaned up on disposal.
 - `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback (runs after bindings and children in `h()`); any returned cleanup or array of cleanups is registered on the active scope. Use `ref` for inline imperative setup (`ResizeObserver`, canvas, third-party widgets), and use direct `(input = h(...))` assignment for capturing variables without `!`.
 
 ```ts
 import { scope } from "@embra/disposable";
 import { derived, withSetter, writable } from "@embra/reactivity";
-import { bind, dom, listen } from "@embra/dom";
+import { dom, listen } from "@embra/dom";
 
 const s = scope();
 const h = dom(s);
@@ -73,27 +72,26 @@ const digits$ = withSetter(raw$, (v: string) => raw$.set(v.replace(/\D/g, "")));
 
 let input: HTMLInputElement;
 // ✅ Good: explicit Readable values, CSS strings, and direct native HTMLElement assignment
-const root = h("div.field", [
-  (input = h("input.digits", {
+const root = h("div", { class: "field" }, [
+  (input = h("input", {
     value: digits$,
-    classList: { empty: derived(raw$, (v) => v.length === 0) },
+    class: ["digits", { empty: derived(raw$, (v) => v.length === 0) }],
     style: { width: derived(raw$, (v) => `${Math.max(4, v.length)}ch`), opacity: "1" },
   })),
 ]);
 
-// Standalone bind() and listen() return Disposer for pre-existing DOM / window
-s.useAll([
-  bind(document.body, { attrs: { "data-ready": true } }),
+// Standalone listen() returns a Disposer for window / document / external targets
+s.use(
   listen(window, "keydown", (e) => {
     if (e.key === "Escape") {
       raw$.set("");
       input.focus();
     }
   }),
-]);
+);
 
 // ❌ Bad: () => T thunk instead of Readable<T>
-// h("span", { text: () => raw$.value });
+// h("span", () => raw$.value);
 
 // ❌ Bad: numeric style value (no implicit px conversion)
 // h("div", { style: { width: 100 } });
@@ -120,7 +118,7 @@ const todos = reactiveList([{ id: "1", title: "Alpha" }]);
 const selected$ = writable<{ id: string; title: string } | null>(null);
 const state$ = writable<{ status: "loading" } | { status: "ready"; count: number }>({ status: "loading" });
 
-const root = h("div.app", [
+const root = h("div", { class: "app" }, [
   h.match(tab$, {
     files: (bh) => bh("p", "Files"),
     search: (bh) => bh("p", "Search"),
@@ -129,7 +127,7 @@ const root = h("div.app", [
     loading: (_s$, bh) => bh("p", "Loading..."),
     ready: (r$, bh) => bh("p", [derived(r$, (r) => `Ready (${r.count})`)]),
   }),
-  h("ul.list", [
+  h("ul", { class: "list" }, [
     h.each(
       todos,
       (t) => t.id,
@@ -145,7 +143,7 @@ const root = h("div.app", [
 
 // ❌ Bad: calling outer `h` with reactive bindings inside h.when / h.match / h.each
 // Throws immediately in development builds to prevent leaking bindings into the outer scope.
-// h.each(todos, (t) => t.id, (todo$) => h("li", { text: derived(todo$, (t) => t.title) }));
+// h.each(todos, (t) => t.id, (todo$) => h("li", derived(todo$, (t) => t.title)));
 
 s.use(mount(document.body, root));
 ```
@@ -154,7 +152,6 @@ s.use(mount(document.body, root));
 
 - **Deterministic tests**: call `flush()` from `@embra/reactivity` after state writes to drain microtask bindings synchronously, and wrap test runs in `trackLeaks()` from `@embra/disposable/debug` to verify zero leaked scopes after disposal.
 - **Dev-only guards (pruned in production)**:
-  - Invalid selector strings in `h(...)` throw immediately.
   - Duplicate keys in `h.each(...)` throw immediately.
   - Calling an outer `h` to register reactive bindings or dynamic regions inside a `h.when` / `h.match` / `h.each` callback throws immediately.
 - **Short-lived overlays inside long-lived components**: use a dedicated `const overlays = s.use(scopeSet())` (or `scopeMap()`) rather than pushing repeatedly created/closed resources directly into a long-lived array `scope()`.

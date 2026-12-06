@@ -66,7 +66,5 @@ export function listen(
   options?: boolean | AddEventListenerOptions,
 ): Disposer {
   target.addEventListener(type, listener as EventListenerOrEventListenerObject, options);
-  return () => {
-    target.removeEventListener(type, listener as EventListenerOrEventListenerObject, options);
-  };
+  return () => target.removeEventListener(type, listener as EventListenerOrEventListenerObject, options);
 }

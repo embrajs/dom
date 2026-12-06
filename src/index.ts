@@ -1,4 +1,3 @@
-export { bind } from "./bind";
 export { dom } from "./dom";
 export { listen } from "./listen";
 export { mount } from "./mount";
@@ -9,7 +8,8 @@ export type {
   BranchResult,
   Child,
   Children,
-  ClassListInput,
+  ClassInput,
+  ClassValue,
   Dom,
   ElementOf,
   EventHandlers,
@@ -19,6 +19,7 @@ export type {
   Present,
   StyleInput,
   StyleValue,
+  TagName,
   View,
 } from "./types";
 export { isView } from "./utils";

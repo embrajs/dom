@@ -66,7 +66,13 @@ describe("h.when", () => {
           viewDisposes++;
         });
         const frag = document.createDocumentFragment();
-        frag.append(vh("b", { text: derived(u$, (u) => u.name) }), document.createTextNode("!"));
+        frag.append(
+          vh(
+            "b",
+            derived(u$, (u) => u.name),
+          ),
+          document.createTextNode("!"),
+        );
         return { el: frag, dispose: sub.dispose };
       }
 
@@ -149,10 +155,14 @@ describe("h.match", () => {
       expect(disposed).toEqual(["files"]);
       expect(root.textContent).toBe("Search pane");
 
-      // Unhandled value unmounts active branch cleanly
+      // Unhandled value (including Object.prototype keys) unmounts active branch cleanly
       tab$.set("other");
       flush();
       expect(disposed).toEqual(["files", "search"]);
+      expect(root.textContent).toBe("");
+
+      tab$.set("toString" as "other");
+      flush();
       expect(root.textContent).toBe("");
 
       s.dispose();
@@ -347,7 +357,13 @@ describe("h.each", () => {
             return null;
           }
           const frag = document.createDocumentFragment();
-          frag.append(rh("span", { text: derived(item$, (it) => it.v) }), document.createTextNode(";"));
+          frag.append(
+            rh(
+              "span",
+              derived(item$, (it) => it.v),
+            ),
+            document.createTextNode(";"),
+          );
           return frag;
         },
       ),
@@ -400,38 +416,58 @@ describe("h.each", () => {
 
 describe("dev outer-scope leak guard", () => {
   it("throws in dev mode when outer h registers bindings inside when/match/each callbacks, and skips check in prod", () => {
-    const s = scope();
-    const h = dom(s);
-    const text$ = writable("hi");
-    const show$ = writable(true);
+    const report = trackLeaks(() => {
+      const s = scope();
+      const h = dom(s);
+      const text$ = writable("hi");
+      const show$ = writable(true);
+      const items$ = writable([{ id: "1" }]);
 
-    // Pure static outer h does not register on outer scope -> allowed
-    expect(() => h.when(show$, () => h("span", "static"))).not.toThrow();
+      // Pure static outer h does not register on outer scope -> allowed
+      expect(() => h.when(show$, () => h("span", "static"))).not.toThrow();
 
-    // Reactive binding via outer h throws immediately in dev mode
-    expect(() => h.when(show$, () => h("span", { text: text$ }))).toThrow(
-      "Outer `h` cannot register reactive bindings or dynamic regions inside a `when`/`match`/`each` callback",
-    );
+      // Reactive binding via outer h throws immediately in dev mode
+      expect(() => h.when(show$, () => h("span", text$))).toThrow(
+        "Outer `h` cannot register reactive bindings or dynamic regions inside a `when`/`match`/`each` callback",
+      );
 
-    // Reactive text child via outer h throws immediately
-    expect(() => h.when(show$, () => h("span", [text$]))).toThrow("Outer `h` cannot register");
+      // Reactive text child via outer h throws immediately
+      expect(() => h.when(show$, () => h("span", [text$]))).toThrow("Outer `h` cannot register");
 
-    // Nested outer h.when inside callback throws immediately
-    expect(() => h.when(show$, () => h.when(show$, () => h("span", "x")))).toThrow("Outer `h` cannot register");
+      // Nested outer h.when inside callback throws immediately
+      expect(() => h.when(show$, () => h.when(show$, () => h("span", "x")))).toThrow("Outer `h` cannot register");
 
-    // Outer h ref returning a cleanup inside callback throws immediately
-    expect(() => h.when(show$, () => h("span", { ref: () => () => {} }))).toThrow("Outer `h` cannot register");
+      // Outer h reactive class (both composite and direct Readable) throws immediately
+      expect(() => h.when(show$, () => h("span", { class: ["a", { b: show$ }] }))).toThrow("Outer `h` cannot register");
+      expect(() => h.when(show$, () => h("span", { class: text$ }))).toThrow("Outer `h` cannot register");
 
-    s.dispose();
+      // Outer h ref returning a cleanup inside callback throws immediately
+      expect(() => h.when(show$, () => h("span", { ref: () => () => {} }))).toThrow("Outer `h` cannot register");
+
+      // Throwing inside h.each render cleans up the row scope without leaking
+      expect(() =>
+        h.each(
+          items$,
+          (i) => i.id,
+          () => h("li", text$),
+        ),
+      ).toThrow("Outer `h` cannot register");
+
+      s.dispose();
+    });
+
+    expect(report.leaks).toEqual([]);
 
     // Production mode disables the dev guard completely across when / match / each
     setDevMode(false);
     const s2 = scope();
     const h2 = dom(s2);
+    const text$ = writable("hi");
+    const show$ = writable(true);
     const absent$ = writable<boolean>(false);
     const tab$ = writable<"a" | "b">("a");
     const keyed$ = writable<{ k: "a"; v: number } | { k: "b"; v: number }>({ k: "a", v: 1 });
-    expect(() => h2.when(show$, () => h2("span", { text: text$ }))).not.toThrow();
+    expect(() => h2.when(show$, () => h2("span", { class: { on: show$ } }, text$))).not.toThrow();
     expect(
       h2("div", [
         h2.when(

@@ -3,55 +3,38 @@ import { trackLeaks } from "@embra/disposable/debug";
 import { flush, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
 import { dom, isView, mount, type View } from "../src";
-import { setDevMode } from "./setup";
 
 describe("dom, h, isView, mount", () => {
-  it("parses selectors into native typed HTMLElements and defaults missing tag to div", () => {
+  it("creates native typed HTMLElements from HTML and custom tag names", () => {
     const s = scope();
     const h = dom(s);
 
     expect(h.scope).toBe(s);
 
-    const card = h(".card.elevated");
+    const card = h("div", { class: "card elevated" });
     expect(card).toBeInstanceOf(HTMLDivElement);
     expect(card.className).toBe("card elevated");
     expect(card.id).toBe("");
 
-    const app = h("#app.shell");
+    const app = h("div", { props: { id: "app" }, class: "shell" });
     expect(app).toBeInstanceOf(HTMLDivElement);
     expect(app.id).toBe("app");
     expect(app.className).toBe("shell");
 
-    const input = h("input#q.search", { attrs: { type: "search" } });
+    const input = h("input", { props: { id: "q" }, class: "search", attrs: { type: "search" } });
     expect(input).toBeInstanceOf(HTMLInputElement);
     expect(input.id).toBe("q");
     expect(input.className).toBe("search");
     expect(input.type).toBe("search");
 
-    const custom = h("my-widget.open");
+    const custom = h("my-widget", { class: "open" });
     expect(custom.tagName).toBe("MY-WIDGET");
     expect(custom.className).toBe("open");
 
     s.dispose();
   });
 
-  it("validates selectors in dev mode and skips check in prod mode", () => {
-    const s = scope();
-    const h = dom(s);
-
-    expect(() => h("")).toThrow('Invalid selector: ""');
-    expect(() => h("div@root")).toThrow('Invalid selector: "div@root"');
-    expect(() => h("div span")).toThrow('Invalid selector: "div span"');
-
-    setDevMode(false);
-    const el = h("span.ok");
-    expect(el.tagName).toBe("SPAN");
-    expect(el.className).toBe("ok");
-
-    s.dispose();
-  });
-
-  it("supports spec, inline variable capture, all child forms, and adopts View children", () => {
+  it("supports spec, inline variable capture, all child forms (including nested arrays), and adopts View children", () => {
     const report = trackLeaks(() => {
       const s = scope();
       const h = dom(s);
@@ -64,27 +47,27 @@ describe("dom, h, isView, mount", () => {
         const sub = scope();
         const ch = dom(sub);
         sub.use(childDisposed);
-        return { el: ch("p.child", "widget"), dispose: sub.dispose };
+        return { el: ch("p", { class: "child" }, "widget"), dispose: sub.dispose };
       }
 
       let capturedInput: HTMLInputElement;
       const refCleanup = vi.fn();
       let childCountInRef = -1;
       const root = h(
-        "section.root",
+        "section",
         {
-          classList: { extra: true },
+          class: ["root", "extra"],
           ref: (el) => {
             childCountInRef = el.children.length;
             return refCleanup;
           },
         },
         [
-          (capturedInput = h("input.q", { attrs: { type: "text" } })),
+          (capturedInput = h("input", { class: "q", attrs: { type: "text" } })),
           h("div", "text"),
           h("div", 99),
           h("div", count$),
-          h("div", [null, undefined, false, rawSpan]),
+          h("div", [null, undefined, false, [rawSpan]]),
           h("div"),
           ChildWidget(),
         ],
@@ -121,7 +104,7 @@ describe("dom, h, isView, mount", () => {
   it("works with scopeSet as well as scope", () => {
     const s = scopeSet();
     const h = dom(s);
-    const val$ = writable("a");
+    const val$ = writable<string | null>("a");
     const span = h("span", [val$]);
     expect(span.textContent).toBe("a");
 
@@ -129,30 +112,75 @@ describe("dom, h, isView, mount", () => {
     flush();
     expect(span.textContent).toBe("b");
 
+    val$.set(null);
+    flush();
+    expect(span.textContent).toBe("");
+
     s.dispose();
     val$.set("c");
     flush();
-    expect(span.textContent).toBe("b");
+    expect(span.textContent).toBe("");
   });
 
-  it("identifies View objects via isView", () => {
+  it("identifies View objects via isView and handles cross-realm DOM nodes", () => {
     const div = document.createElement("div");
     expect(isView({ el: div, dispose: () => {} })).toBe(true);
     expect(isView(div)).toBe(false);
     expect(isView({ el: "not-a-node", dispose: () => {} })).toBe(false);
+    expect(isView({ el: null, dispose: () => {} })).toBe(false);
     expect(isView({ el: div })).toBe(false);
     expect(isView(null)).toBe(false);
     expect(isView("str")).toBe(false);
+
+    // Cross-realm iframe nodes fail `instanceof Node / DocumentFragment / Comment`
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    const frameDoc = iframe.contentDocument as Document;
+    const frameSpan = frameDoc.createElement("span");
+    frameSpan.textContent = "x";
+    const frameFrag = frameDoc.createDocumentFragment();
+    frameFrag.append(frameSpan);
+    const frameAnchor = frameDoc.createComment("slot");
+    frameDoc.body.append(frameAnchor);
+
+    expect(frameSpan instanceof Node).toBe(false);
+    expect(frameFrag instanceof DocumentFragment).toBe(false);
+    expect(frameAnchor instanceof Comment).toBe(false);
+    expect(isView({ el: frameSpan, dispose: () => {} })).toBe(true);
+
+    const unmount = mount(frameAnchor, frameFrag);
+    expect(frameDoc.body.textContent).toBe("x");
+    unmount();
+    expect(frameDoc.body.textContent).toBe("");
+
+    const s = scope();
+    const h = dom(s);
+    const host = h("div", frameSpan);
+    expect(host.textContent).toBe("x");
+    s.dispose();
+    iframe.remove();
   });
 
   it("mounts Node, DocumentFragment, View, and falsy targets into Element or Comment hosts idempotently", () => {
     const report = trackLeaks(() => {
       const container = document.createElement("div");
 
-      // Falsy target is a safe no-op
+      // Falsy target returns an idempotent ManagedDisposer (supports using / .dispose())
       const noopUnmount = mount(container, null);
+      noopUnmount[Symbol.dispose]();
       noopUnmount();
       expect(container.childNodes.length).toBe(0);
+
+      // ManagedDisposer supports TC39 `using` and auto-detaches from a parent scope on early unmount
+      const parent = scope();
+      const earlyEl = document.createElement("span");
+      earlyEl.textContent = "early";
+      const earlyUnmount = parent.use(mount(container, earlyEl));
+      expect(parent.size).toBe(1);
+      earlyUnmount[Symbol.dispose]();
+      expect(parent.size).toBe(0);
+      expect(container.childNodes.length).toBe(0);
+      parent.dispose();
 
       // Raw Node mounted into Element
       const rawP = document.createElement("p");

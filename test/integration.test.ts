@@ -12,7 +12,12 @@ interface Item {
 function DetailPreview(item$: Readable<Item>): View<HTMLElement> {
   const s = scope();
   const h = dom(s);
-  const root = h("aside.detail", [h("h3", { text: derived(item$, (i) => i.title) })]);
+  const root = h("aside", { class: "detail" }, [
+    h(
+      "h3",
+      derived(item$, (i) => i.title),
+    ),
+  ]);
   return { el: root, dispose: s.dispose };
 }
 
@@ -36,24 +41,28 @@ function Explorer(): View<HTMLElement> {
 
   let search: HTMLInputElement;
 
-  const root = h("section.explorer", [
-    h("header.toolbar", [
-      (search = h("input.search", {
+  const root = h("section", { class: "explorer" }, [
+    h("header", { class: "toolbar" }, [
+      (search = h("input", {
+        class: "search",
         attrs: { type: "search" },
         value: query$,
       })),
-      h("span.count", [derived(filtered$, (l) => `${l.length} items`)]),
+      h("span", { class: "count" }, [derived(filtered$, (l) => `${l.length} items`)]),
     ]),
-    h("ul.list", [
+    h("ul", { class: "list" }, [
       h.each(
         filtered$,
         (i) => i.id,
         (item$, rh) =>
-          rh("li.row", {
-            text: derived(item$, (i) => i.title),
-            classList: { selected: derived([item$, selectedId$], (it, id) => it.id === id) },
-            on: { click: () => selectedId$.set(item$.peek().id) },
-          }),
+          rh(
+            "li",
+            {
+              class: ["row", { selected: derived([item$, selectedId$], (it, id) => it.id === id) }],
+              on: { click: () => selectedId$.set(item$.peek().id) },
+            },
+            derived(item$, (i) => i.title),
+          ),
       ),
     ]),
     h.when(selected$, (item$) => DetailPreview(item$)),

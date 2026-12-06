@@ -10,16 +10,32 @@ import type { Readable, ReadonlyReactiveList } from "@embra/reactivity";
 export type MaybeReadable<T> = T | Readable<T>;
 
 /**
- * Accepted forms for `classList` bindings (token-level `DOMTokenList` operations that preserve
- * selector and unrelated classes):
- * - A static map of class tokens (single or whitespace-separated) to `boolean | Readable<boolean>`
- * - A reactive `Readable` producing a plain `{ [tokens]: boolean }` map (removed/false tokens are cleaned up)
+ * Pure (non-reactive) class value accepted inside a `Readable` (no nested `Readable`s).
+ * Supports strings, falsy/boolean values (ignored when non-string, matching `clsx`), boolean maps,
+ * and arbitrarily nested arrays.
  *
  * @category Types
  */
-export type ClassListInput =
-  | Readonly<Record<string, MaybeReadable<boolean>>>
-  | Readable<Readonly<Record<string, boolean>>>;
+export type ClassValue =
+  | string
+  | boolean
+  | null
+  | undefined
+  | Readonly<Record<string, boolean | null | undefined>>
+  | readonly ClassValue[];
+
+/**
+ * Accepted forms for `class` bindings (sets `el.className`):
+ * - Static or reactive `ClassValue` (strings, falsy values, boolean maps, or nested arrays)
+ * - A static map of class tokens to `MaybeReadable<boolean | null | undefined>`
+ * - Arbitrarily nested static arrays mixing any of the above (no nested `Readable` inside a `Readable`)
+ *
+ * @category Types
+ */
+export type ClassInput =
+  | MaybeReadable<ClassValue>
+  | Readonly<Record<string, MaybeReadable<boolean | null | undefined>>>
+  | readonly ClassInput[];
 
 /**
  * CSS style property value. Only explicit CSS strings are accepted (e.g. `"12px"`, `"50%"`, `"0.5"`).
@@ -80,16 +96,14 @@ export type EventHandlers = {
 };
 
 /**
- * Static and fine-grained reactive DOM bindings applied by {@link bind} and {@link Dom | h()}.
+ * Static and fine-grained reactive DOM bindings applied by {@link Dom | h()}.
  *
  * @typeParam T - The target DOM element type for typed `props` bindings.
  * @category Types
  */
 export interface BindSpec<T extends Element = HTMLElement> {
-  /** Binds `el.textContent`. `null` and `undefined` render as `""`. */
-  text?: MaybeReadable<string | number | null | undefined>;
-  /** Binds `el.classList` incrementally by token without clobbering selector or unrelated classes. */
-  classList?: ClassListInput;
+  /** Binds `el.className` from strings, falsy values, token maps, arrays, and single-level `Readable`s. */
+  class?: ClassInput;
   /** Binds inline CSS properties and `--custom-properties` (no implicit `number -> px` conversion). */
   style?: StyleInput;
   /** Binds DOM attributes via `setAttribute` / `removeAttribute`. */
@@ -149,11 +163,11 @@ export type Child =
   | false;
 
 /**
- * Valid children input accepted by `h(...)` — either a single {@link Child} or an array of children.
+ * Valid children input accepted by `h(...)` — a single {@link Child} or arbitrarily nested static arrays of children.
  *
  * @category Types
  */
-export type Children = Child | readonly Child[];
+export type Children = Child | readonly Children[];
 
 /**
  * Valid return value of a `h.when`, `h.match`, or `h.each` branch callback.
@@ -183,41 +197,39 @@ export type MountHost = Element | DocumentFragment | Comment;
  */
 export type MountTarget = Node | View<Node> | null | undefined | false;
 
-type ExtractTag<S extends string> = S extends `${infer Tag}#${string}`
-  ? ExtractTag<Tag>
-  : S extends `${infer Tag}.${string}`
-    ? ExtractTag<Tag>
-    : S;
-
 /**
- * Infers the exact `HTMLElement` subtype from a selector string such as `"input.search"`,
- * `"ul#list.compact"`, `".card"` (defaults to `HTMLDivElement`), or `"my-widget"` (`HTMLElement`).
+ * Valid tag name accepted by `h(...)`: any standard HTML tag with full autocomplete, or a custom element tag.
  *
  * @category Types
  */
-export type ElementOf<S extends string> =
-  ExtractTag<S> extends ""
-    ? HTMLDivElement
-    : ExtractTag<S> extends keyof HTMLElementTagNameMap
-      ? HTMLElementTagNameMap[ExtractTag<S>]
-      : HTMLElement;
+export type TagName = keyof HTMLElementTagNameMap | (string & {});
+
+/**
+ * Infers the exact `HTMLElement` subtype from a tag name such as `"input"` (`HTMLInputElement`),
+ * `"ul"` (`HTMLUListElement`), or `"my-widget"` (`HTMLElement`).
+ *
+ * @category Types
+ */
+export type ElementOf<T extends string> = T extends keyof HTMLElementTagNameMap
+  ? HTMLElementTagNameMap[T]
+  : HTMLElement;
 
 /**
  * Scope-bound DOM builder returned by {@link dom}.
  *
- * Call directly (`h("div.card", spec?, children?)`) to construct real `HTMLElement`s with
+ * Call directly (`h(tag, spec?, children?)`) to construct real `HTMLElement`s with
  * static and reactive bindings, or use `h.when`, `h.match`, and `h.each` for scoped dynamic
  * regions returning native `DocumentFragment`s.
  *
  * @category Core
  */
 export interface Dom {
-  /** Creates a real DOM element from a `[tag][#id][.class...]` selector (default tag: `div`). */
-  <S extends string>(selector: S): ElementOf<S>;
+  /** Creates a real DOM element from an HTML or custom element tag name. */
+  <T extends TagName>(tag: T): ElementOf<T>;
   /** Creates a real DOM element with static/reactive bindings and optional children. */
-  <S extends string>(selector: S, spec: BindSpec<ElementOf<S>>, children?: Children): ElementOf<S>;
+  <T extends TagName>(tag: T, spec: BindSpec<ElementOf<T>>, children?: Children): ElementOf<T>;
   /** Creates a real DOM element with children and no bindings spec. */
-  <S extends string>(selector: S, children: Children): ElementOf<S>;
+  <T extends TagName>(tag: T, children: Children): ElementOf<T>;
 
   /** The `@embra/disposable` `Scope` owning all bindings, listeners, and dynamic regions created by this builder. */
   readonly scope: Scope;
