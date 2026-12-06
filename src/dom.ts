@@ -31,6 +31,7 @@ interface KeyedEntry<T> {
 }
 
 const EMPTY: Record<string, any> = {};
+const EMPTY_NODES: ChildNode[] = [];
 
 function toClass(v: any, mode: number): string | null {
   if (typeof v === "string") {
@@ -98,7 +99,7 @@ function assertNotOuterScope(s: Scope): void {
 
 function mountBranchNodes(result: BranchResult, sub: Scope): ChildNode[] {
   if (!result) {
-    return [];
+    return EMPTY_NODES;
   }
   const nodes = toNodes(isView(result) ? sub.use(result).el : result);
   if (nodes.length) {
@@ -154,7 +155,7 @@ function bindControl<V>(el: any, prop: "value" | "checked", val: MaybeReadable<V
   if (isReadable(val)) {
     __DEV__ && assertNotOuterScope(s);
     let composing = false;
-    if (isWritable(val)) {
+    if (isWritable(val) && "validity" in el) {
       const useIme = prop === "value" && el.tagName !== "SELECT";
       if (useIme) {
         s.use(
@@ -205,9 +206,7 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
   if (child == null || child === false) {
     return;
   }
-  if (root && typeof child !== "object") {
-    parent.textContent = child as string;
-  } else if (Array.isArray(child)) {
+  if (Array.isArray(child)) {
     for (const item of child) {
       appendChildren(parent, item, s);
     }
@@ -230,71 +229,73 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
   }
 }
 
-function applySpec<T extends Element>(el: T, spec: BindSpec<T>, children: Children | undefined, s: Scope): void {
-  if (spec.class) {
-    const cls = spec.class;
-    const initial = toClass(cls, 1);
-    if (initial === null) {
-      __DEV__ && assertNotOuterScope(s);
-      s.use(
-        watch(() => {
-          el.className = toClass(cls, 2) as string;
-        }),
-      );
-    } else {
-      el.className = initial;
+function applySpec<T extends Element>(
+  el: T,
+  spec: Record<string, any>,
+  children: Children | undefined,
+  s: Scope,
+): void {
+  for (const key in spec) {
+    const val = spec[key];
+    if (val === undefined) {
+      continue;
     }
-  }
-
-  if (spec.style) {
-    const style = (el as unknown as HTMLElement).style;
-    bindRecord<StyleValue>(
-      spec.style as any,
-      (key, value) => {
-        const v = value ?? "";
-        if (key[0] === "-") {
-          style.setProperty(key, v);
+    if (key === "class") {
+      if (val) {
+        const initial = toClass(val, 1);
+        if (initial === null) {
+          __DEV__ && assertNotOuterScope(s);
+          s.use(
+            watch(() => {
+              el.className = toClass(val, 2) as string;
+            }),
+          );
         } else {
-          (style as any)[key] = v;
+          el.className = initial;
         }
-      },
-      s,
-    );
-  }
-
-  if (spec.attrs) {
-    bindRecord<AttrValue>(
-      spec.attrs,
-      (key, value) => {
-        if (value == null || value === false) {
-          el.removeAttribute(key);
-        } else {
-          el.setAttribute(key, value === true ? "" : (value as string));
+      }
+    } else if (key === "style") {
+      const style = (el as unknown as HTMLElement).style;
+      bindRecord<StyleValue>(
+        val,
+        (prop, value) => {
+          const v = value ?? "";
+          if (prop[0] === "-") {
+            style.setProperty(prop, v);
+          } else {
+            (style as any)[prop] = v;
+          }
+        },
+        s,
+      );
+    } else if (key === "attrs") {
+      bindRecord<AttrValue>(
+        val,
+        (attr, value) => {
+          if (value == null || value === false) {
+            el.removeAttribute(attr);
+          } else {
+            el.setAttribute(attr, value === true ? "" : (value as string));
+          }
+        },
+        s,
+      );
+    } else if (key === "on") {
+      for (const eventName in val) {
+        const listener = val[eventName];
+        if (listener) {
+          __DEV__ && assertNotOuterScope(s);
+          s.use(listen(el, eventName, listener as EventListener));
         }
-      },
-      s,
-    );
-  }
-
-  if (spec.props) {
-    for (const key in spec.props) {
+      }
+    } else if (key !== "value" && key !== "checked" && key !== "ref") {
       bindMaybe(
-        (spec.props as any)[key],
+        val,
         (v) => {
           (el as any)[key] = v;
         },
         s,
       );
-    }
-  }
-
-  if (spec.on) {
-    for (const eventName in spec.on) {
-      const listener = spec.on[eventName];
-      if (listener) {
-        __DEV__ && assertNotOuterScope(s);
-        s.use(listen(el, eventName, listener as EventListener));
-      }
     }
   }
 
@@ -401,7 +402,7 @@ function mountSwitch(
  *     h(
  *       "button",
  *       {
- *         props: { disabled: derived(count$, (n) => n >= 10) },
+ *         disabled: derived(count$, (n) => n >= 10),
  *         on: { click: () => count$.update((n) => n + 1) },
  *       },
  *       "+1",
@@ -497,16 +498,11 @@ export function dom(parentScope: Scope): Dom {
             const sub = scope();
             const item_ = sub.use(writable(item));
             const index_ = sub.use(writable(i));
-            let res: BranchResult;
-            try {
-              res = __DEV__
-                ? runWithBlockedOuterScope(parentScope, () => render(item_, dom(sub), index_))
-                : render(item_, dom(sub), index_);
-            } catch (err) {
-              sub.dispose();
-              throw err;
-            }
-            entry = entries.adopt(key, { item_, index_, nodes_: mountBranchNodes(res, sub), gen_: run }, sub.dispose);
+            entry = entries.adopt(key, { item_, index_, nodes_: EMPTY_NODES, gen_: run }, sub.dispose);
+            const res = __DEV__
+              ? runWithBlockedOuterScope(parentScope, () => render(item_, dom(sub), index_))
+              : render(item_, dom(sub), index_);
+            entry.nodes_ = mountBranchNodes(res, sub);
           }
           nextEntries.push(entry);
         }

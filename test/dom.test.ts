@@ -1,8 +1,8 @@
 import { scope, scopeSet } from "@embra/disposable";
 import { trackLeaks } from "@embra/disposable/debug";
 import { flush, writable } from "@embra/reactivity";
-import { describe, expect, it, vi } from "vitest";
-import { dom, isView, mount, type View } from "../src";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { type BindSpec, dom, isView, type MaybeReadable, mount, type View } from "../src";
 
 describe("dom, h, isView, mount", () => {
   it("creates native typed HTMLElements from HTML and custom tag names", () => {
@@ -16,12 +16,12 @@ describe("dom, h, isView, mount", () => {
     expect(card.className).toBe("card elevated");
     expect(card.id).toBe("");
 
-    const app = h("div", { props: { id: "app" }, class: "shell" });
+    const app = h("div", { id: "app", class: "shell" });
     expect(app).toBeInstanceOf(HTMLDivElement);
     expect(app.id).toBe("app");
     expect(app.className).toBe("shell");
 
-    const input = h("input", { props: { id: "q" }, class: "search", attrs: { type: "search" } });
+    const input = h("input", { id: "q", class: "search", type: "search" });
     expect(input).toBeInstanceOf(HTMLInputElement);
     expect(input.id).toBe("q");
     expect(input.className).toBe("search");
@@ -30,6 +30,26 @@ describe("dom, h, isView, mount", () => {
     const custom = h("my-widget", { class: "open" });
     expect(custom.tagName).toBe("MY-WIDGET");
     expect(custom.className).toBe("open");
+
+    // Compile-time guard: flattened BindSpec omits readonly, methods, on*, aria*, and conflicting keys
+    type DivKeys = keyof BindSpec<HTMLDivElement>;
+    expectTypeOf<
+      Extract<
+        DivKeys,
+        | "className"
+        | "classList"
+        | "textContent"
+        | "innerHTML"
+        | "onclick"
+        | "ariaLabel"
+        | "tagName"
+        | "focus"
+        | "value"
+        | "checked"
+      >
+    >().toBeNever();
+    expectTypeOf<BindSpec<HTMLProgressElement>["value"]>().toEqualTypeOf<MaybeReadable<number> | undefined>();
+    expectTypeOf<BindSpec<HTMLInputElement>["value"]>().toEqualTypeOf<MaybeReadable<string> | undefined>();
 
     s.dispose();
   });

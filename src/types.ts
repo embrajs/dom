@@ -95,35 +95,52 @@ export type EventHandlers = {
   [event: string]: ((event: Event) => void) | undefined;
 };
 
+type IfEquals<X, Y, A = X, B = never> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? A : B;
+
+type OmittedDomProp =
+  | "class"
+  | "className"
+  | "classList"
+  | "style"
+  | "attrs"
+  | "on"
+  | "ref"
+  | "textContent"
+  | "innerText"
+  | "outerText"
+  | "innerHTML"
+  | "outerHTML"
+  | "nodeValue";
+
+type DomProps<T extends Element> = {
+  [K in keyof T as K extends string
+    ? K extends OmittedDomProp | `on${string}` | `aria${string}`
+      ? never
+      : NonNullable<T[K]> extends (...args: any[]) => any
+        ? never
+        : IfEquals<Pick<T, K>, { -readonly [Q in K]: T[Q] }, K>
+    : never]?: MaybeReadable<T[K]>;
+};
+
 /**
  * Static and fine-grained reactive DOM bindings applied by {@link Dom | h()}.
  *
- * @typeParam T - The target DOM element type for typed `props` bindings.
+ * Accepts the 5 special binding keys (`class`, `style`, `attrs`, `on`, `ref`) plus any writable
+ * DOM property of element `T` directly at the top level (e.g. `id`, `disabled`, `type`, `placeholder`,
+ * `href`, `tabIndex`, `value`, `checked`). On form controls (`<input>`, `<textarea>`, `<select>`),
+ * `value` and `checked` automatically use synchronous controlled binding (two-way with IME and
+ * custom-setter snap-back when passed a `Writable`).
+ *
+ * @typeParam T - The target DOM element type for typed DOM property bindings.
  * @category Types
  */
-export interface BindSpec<T extends Element = HTMLElement> {
+export type BindSpec<T extends Element = HTMLElement> = {
   /** Binds `el.className` from strings, falsy values, token maps, arrays, and single-level `Readable`s. */
   class?: ClassInput;
   /** Binds inline CSS properties and `--custom-properties` (no implicit `number -> px` conversion). */
   style?: StyleInput;
-  /** Binds DOM attributes via `setAttribute` / `removeAttribute`. */
+  /** Binds DOM attributes via `setAttribute` / `removeAttribute` (e.g. `data-*`, `aria-*`, `role`). */
   attrs?: AttrInput;
-  /** Binds DOM element properties directly (e.g. `disabled`, `hidden`, `tabIndex`). */
-  props?: { [K in keyof T]?: MaybeReadable<T[K]> };
-  /**
-   * Binds controlled form `value` (`<input>`, `<textarea>`, `<select>`).
-   * - Static `string`: sets initial `el.value`.
-   * - `Readable<string>`: one-way synchronous sync (`{ sync: true }`).
-   * - `Writable<string>`: two-way synchronous sync with IME composition handling and setter snap-back.
-   */
-  value?: MaybeReadable<string>;
-  /**
-   * Binds controlled checkbox/radio `checked` state.
-   * - Static `boolean`: sets initial `el.checked`.
-   * - `Readable<boolean>`: one-way synchronous sync (`{ sync: true }`).
-   * - `Writable<boolean>`: two-way synchronous sync with setter snap-back.
-   */
-  checked?: MaybeReadable<boolean>;
   /** Registers DOM event listeners via `addEventListener`, removed automatically on cleanup. */
   on?: EventHandlers;
   /**
@@ -132,7 +149,7 @@ export interface BindSpec<T extends Element = HTMLElement> {
    * registers each non-nullish cleanup on the active scope automatically.
    */
   ref?: (el: T) => DisposableLike | null | undefined | readonly (DisposableLike | null | undefined)[];
-}
+} & DomProps<T>;
 
 /**
  * A self-owning UI unit pairing its root DOM node with a `dispose()` method.

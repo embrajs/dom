@@ -32,7 +32,7 @@ function Counter(): View<HTMLDivElement> {
     h(
       "button",
       {
-        props: { disabled: derived(count$, (n) => n >= 10) },
+        disabled: derived(count$, (n) => n >= 10),
         on: { click: () => count$.update((n) => n + 1) },
       },
       "+1",
@@ -54,9 +54,8 @@ Every binding option accepts a static value or a `Readable<T>` (never a `() => T
 
 - `class`: sets `el.className` from strings, falsy values (`false`/`null`/`undefined`), boolean token maps (`{ active: active$ }`), and arbitrarily nested arrays (`["btn px-3", variant$, { active: active$ }]`). Static structures may mix single-level `Readable`s anywhere; `Readable<ClassValue>` values must return plain values (no nested `Readable`).
 - `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map. Explicit CSS strings (`"12px"`, `"50%"`, `"0.5"`), or `null`/`undefined`/`""` to remove.
-- `attrs`: per-attribute map or `Readable` attribute map (`false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify).
-- `props`: typed DOM properties (`disabled`, `hidden`, `tabIndex`, `indeterminate`, `id`).
-- `value` / `checked`: synchronous (`{ sync: true }`). Applied after children so `<select>` initial values work naturally. Passing a `Writable` (including `withSetter()`) enables two-way sync, handles IME composition, uses `change` on `<select>`, and snaps DOM back when a custom setter clamps or rejects input.
+- `attrs`: per-attribute map or `Readable` attribute map for HTML attributes (`data-*`, `aria-*`, `role`, etc.; `false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify).
+- **DOM properties (top-level)**: any writable DOM property of the inferred tag (`id`, `disabled`, `type`, `placeholder`, `href`, `tabIndex`, `hidden`, `indeterminate`, `value`, `checked`, etc.) is written directly on `spec`. On `<input>`, `<textarea>`, and `<select>`, `value` and `checked` automatically bind synchronously (`{ sync: true }`), applied after children and other props (so `<select>` initial values and `type="checkbox"` work regardless of key order); passing a `Writable` (including `withSetter()`) enables two-way sync with IME composition handling and custom-setter snap-back.
 - `on`: event listeners cleaned up on disposal.
 - `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback (runs after bindings and children in `h()`); any returned cleanup or array of cleanups is registered on the active scope. Use `ref` for inline imperative setup (`ResizeObserver`, canvas, third-party widgets), and use direct `(input = h(...))` assignment for capturing variables without `!`.
 

@@ -50,7 +50,7 @@ function Counter(): View<HTMLDivElement> {
     h(
       "button",
       {
-        props: { disabled: derived(count$, (n) => n >= 10) },
+        disabled: derived(count$, (n) => n >= 10),
         on: { click: () => count$.update((n) => n + 1) },
       },
       "+1",
@@ -74,8 +74,8 @@ unmount();
 
 - `class`: sets `el.className` from strings, falsy values (`false`/`null`/`undefined`), boolean token maps, and arbitrarily nested arrays, with single-level `Readable`s allowed anywhere in static structures (no nested `Readable` inside a `Readable`).
 - `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map, passed as explicit CSS strings.
-- `attrs` / `props`: DOM attributes (`false`/`null`/`undefined` removes; `true` sets `""`; also accepts a `Readable` attribute map) and typed element properties (`disabled`, `hidden`, `tabIndex`, `id`).
-- `value` / `checked`: synchronous form bindings (`Readable` one-way, `Writable` two-way with IME handling and custom-setter snap-back; applied after children so `<select>` initial values work naturally).
+- `attrs`: DOM attributes (`data-*`, `aria-*`, `role`, etc.; `false`/`null`/`undefined` removes; `true` sets `""`; also accepts a `Readable` attribute map).
+- **DOM properties (top-level)**: any writable property on the inferred element type (`id`, `disabled`, `type`, `placeholder`, `href`, `tabIndex`, `hidden`, `value`, `checked`, etc.) binds directly at the top level of `spec`. On form controls (`<input>`, `<textarea>`, `<select>`), `value` and `checked` automatically use synchronous controlled binding (`Readable` one-way, `Writable` two-way with IME handling and custom-setter snap-back; applied after children and other props so `<select>` and `type="checkbox"` work regardless of key order).
 - `on`: event listeners cleaned up automatically when `s` disposes.
 - `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned disposer/disposable (or array of them) is registered on `s` automatically (ideal for inline `ResizeObserver`, canvas, or third-party widget setup).
 
@@ -94,7 +94,8 @@ const digits$ = withSetter(raw$, (v: string) => raw$.set(v.replace(/\D/g, "")));
 let input: HTMLInputElement;
 const root = h("div", { class: "field" }, [
   (input = h("input", {
-    attrs: { type: "text", placeholder: "Digits only" },
+    type: "text",
+    placeholder: "Digits only",
     value: digits$, // Writable -> two-way sync + IME + snap-back on rejected input
     class: ["digits", { empty: derived(raw$, (v) => v.length === 0) }],
     style: { "--chars": derived(raw$, (v) => String(v.length)) },

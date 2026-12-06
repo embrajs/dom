@@ -230,7 +230,9 @@ describe("h() bindings", () => {
 
     const btn = h("button", {
       attrs: { "aria-expanded": expanded$, "data-n": 5, "data-off": false },
-      props: { disabled: disabled$, tabIndex: 2 },
+      disabled: disabled$,
+      tabIndex: 2,
+      id: undefined,
     });
 
     expect(btn.getAttribute("aria-expanded")).toBe("");
@@ -238,6 +240,7 @@ describe("h() bindings", () => {
     expect(btn.hasAttribute("data-off")).toBe(false);
     expect(btn.disabled).toBe(false);
     expect(btn.tabIndex).toBe(2);
+    expect(btn.id).toBe("");
 
     expanded$.set("true");
     disabled$.set(true);
@@ -347,14 +350,26 @@ describe("h() bindings", () => {
 
     // <select> binds value after children are appended so initial non-first option is selected
     const sel$ = writable("b");
-    const select = h("select", { value: sel$ }, [
-      h("option", { props: { value: "a" } }, "A"),
-      h("option", { props: { value: "b" } }, "B"),
-    ]);
+    const select = h("select", { value: sel$ }, [h("option", { value: "a" }, "A"), h("option", { value: "b" }, "B")]);
     expect(select.value).toBe("b");
     select.value = "a";
     select.dispatchEvent(new Event("change"));
     expect(sel$.peek()).toBe("a");
+
+    // <textarea> supports two-way value sync with IME, and non-form value elements (e.g. <progress>) sync without input listeners
+    const note$ = writable("a");
+    const textarea = h("textarea", { value: note$ });
+    expect(textarea.value).toBe("a");
+    textarea.value = "ab";
+    textarea.dispatchEvent(new Event("input"));
+    expect(note$.peek()).toBe("ab");
+
+    const pct$ = writable(40);
+    const progress = h("progress", { value: pct$, max: 100 });
+    expect(progress.max).toBe(100);
+    expect(progress.value).toBe(40);
+    pct$.set(75);
+    expect(progress.value).toBe(75);
 
     s.dispose();
   });
@@ -363,7 +378,7 @@ describe("h() bindings", () => {
     const s = scope();
     const h = dom(s);
 
-    const staticCb = h("input", { attrs: { type: "checkbox" }, checked: true });
+    const staticCb = h("input", { checked: true, type: "checkbox" });
     expect(staticCb.checked).toBe(true);
 
     const flag$ = writable(false);
