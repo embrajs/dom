@@ -2,10 +2,10 @@ import { scope } from "@embra/disposable";
 import { trackLeaks } from "@embra/disposable/debug";
 import { derived, flush, reactiveList, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
-import { dom, mount, type View } from "../src";
+import { dom, each, isView, match, mount, type View, when } from "../src";
 import { setDevMode } from "./setup";
 
-describe("h.when", () => {
+describe("when", () => {
   it("keeps DOM stable across present updates and treats 0 and empty string as present", () => {
     const report = trackLeaks(() => {
       const s = scope();
@@ -14,9 +14,9 @@ describe("h.when", () => {
       let renderCount = 0;
 
       const root = h("div", [
-        h.when(val$, (v$, bh) => {
+        when(val$, (h, v$) => {
           renderCount++;
-          return bh("span", [derived(v$, (v) => `v=${String(v)}`)]);
+          return h("span", [derived(v$, (v) => `v=${String(v)}`)]);
         }),
       ]);
 
@@ -50,7 +50,7 @@ describe("h.when", () => {
     expect(report.leaks).toEqual([]);
   });
 
-  it("supports fallback without redundant remounts and handles View / Fragment / null results", () => {
+  it("supports fallback without redundant remounts, standalone mount(), and View / Fragment / null results", () => {
     const report = trackLeaks(() => {
       const s = scope();
       const h = dom(s);
@@ -76,19 +76,20 @@ describe("h.when", () => {
         return { el: frag, dispose: sub.dispose };
       }
 
-      const root = h("div", [
-        h.when(
-          user$,
-          (u$) => UserBadge(u$ as ReturnType<typeof writable<{ name: string }>>),
-          (fh) => {
-            fallbackMounts++;
-            fh.scope.use(() => {
-              fallbackCleanups++;
-            });
-            return fh("p", "empty");
-          },
-        ),
-      ]);
+      const view = when(
+        user$,
+        (_, u$) => UserBadge(u$ as ReturnType<typeof writable<{ name: string }>>),
+        (h) => {
+          fallbackMounts++;
+          h.scope.use(() => {
+            fallbackCleanups++;
+          });
+          return h("p", "empty");
+        },
+      );
+      expect(isView(view)).toBe(true);
+
+      const root = h("div", [view]);
 
       expect(fallbackMounts).toBe(1);
       expect(root.textContent).toBe("empty");
@@ -114,8 +115,29 @@ describe("h.when", () => {
 
       // Null/false branch result is a safe no-op
       const empty$ = writable(true);
-      const emptyBox = h("div", [h.when(empty$, () => null)]);
+      const emptyBox = h(
+        "div",
+        when(empty$, () => null),
+      );
       expect(emptyBox.textContent).toBe("");
+
+      // Standalone mount() of a when() View cleans up everything with a single unmount()
+      const outer$ = writable(true);
+      const inner$ = writable(true);
+      const host = document.createElement("div");
+      const unmount = mount(
+        host,
+        when(outer$, () => when(inner$, (h) => h("span", "nested"))),
+      );
+      expect(host.textContent).toBe("nested");
+      inner$.set(false);
+      flush();
+      expect(host.textContent).toBe("");
+      inner$.set(true);
+      flush();
+      expect(host.textContent).toBe("nested");
+      unmount();
+      expect(host.childNodes.length).toBe(0);
 
       s.dispose();
       expect(fallbackCleanups).toBe(2);
@@ -125,7 +147,7 @@ describe("h.when", () => {
   });
 });
 
-describe("h.match", () => {
+describe("match", () => {
   type AsyncState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; count: number };
 
   it("matches primitive values directly with 2 arguments", () => {
@@ -136,14 +158,14 @@ describe("h.match", () => {
       const disposed: string[] = [];
 
       const root = h("div", [
-        h.match(tab$, {
-          files: (bh) => {
-            bh.scope.use(() => disposed.push("files"));
-            return bh("p", "Files pane");
+        match(tab$, {
+          files: (h) => {
+            h.scope.use(() => disposed.push("files"));
+            return h("p", "Files pane");
           },
-          search: (bh) => {
-            bh.scope.use(() => disposed.push("search"));
-            return bh("p", "Search pane");
+          search: (h) => {
+            h.scope.use(() => disposed.push("search"));
+            return h("p", "Search pane");
           },
         }),
       ]);
@@ -179,12 +201,12 @@ describe("h.match", () => {
       let readyMounts = 0;
 
       const root = h("div", [
-        h.match(state$, "status", {
-          loading: (_s$, bh) => bh("span", "loading"),
-          error: (err$, bh) => bh("span", [derived(err$, (e) => `err:${e.message}`)]),
-          ready: (r$, bh) => {
+        match(state$, "status", {
+          loading: (h) => h("span", "loading"),
+          error: (h, err$) => h("span", [derived(err$, (e) => `err:${e.message}`)]),
+          ready: (h, r$) => {
             readyMounts++;
-            return bh("span", [derived(r$, (r) => `count:${r.count}`)]);
+            return h("span", [derived(r$, (r) => `count:${r.count}`)]);
           },
         }),
       ]);
@@ -221,8 +243,8 @@ describe("h.match", () => {
     const num$ = writable(0);
 
     const root = h("div", [
-      h.match(num$, (n) => (n > 0 ? "pos" : "other"), {
-        pos: (v$, bh) => bh("span", [derived(v$, (v) => `+${v}`)]),
+      match(num$, (n) => (n > 0 ? "pos" : "other"), {
+        pos: (h, v$) => h("span", [derived(v$, (v) => `+${v}`)]),
       }),
     ]);
 
@@ -245,7 +267,7 @@ describe("h.match", () => {
   });
 });
 
-describe("h.each", () => {
+describe("each", () => {
   it("reconciles keyed Readable arrays incrementally without moving untouched DOM nodes", () => {
     const report = trackLeaks(() => {
       const s = scope();
@@ -258,15 +280,13 @@ describe("h.each", () => {
       const disposedKeys: string[] = [];
 
       const container = h("ul", [
-        h.each(
+        each(
           items$,
           (item) => item.id,
-          (item$, rh, index$) => {
+          (h, item$, index$) => {
             const id = item$.peek().id;
-            rh.scope.use(() => disposedKeys.push(id));
-            return rh("li", { attrs: { "data-id": id } }, [
-              derived([item$, index$], (it, idx) => `${idx}:${it.label}`),
-            ]);
+            h.scope.use(() => disposedKeys.push(id));
+            return h("li", { attrs: { "data-id": id } }, [derived([item$, index$], (it, idx) => `${idx}:${it.label}`)]);
           },
         ),
       ]);
@@ -340,77 +360,75 @@ describe("h.each", () => {
     expect(report.leaks).toEqual([]);
   });
 
-  it("works with ReactiveList, DocumentFragment multi-node items, and empty item results", () => {
-    const s = scope();
-    const h = dom(s);
-    const list = reactiveList([{ id: 1, v: "one" }]);
+  it("works standalone with mount(), ReactiveList, DocumentFragment multi-node items, and empty item results", () => {
+    const report = trackLeaks(() => {
+      const list = reactiveList([{ id: 1, v: "one" }]);
+      const container = document.createElement("div");
 
-    const container = document.createElement("div");
-    // Works directly with native mount() / append()
-    const unmount = mount(
-      container,
-      h.each(
-        list,
-        (it) => it.id,
-        (item$, rh) => {
-          if (item$.peek().id === 0) {
-            return null;
-          }
-          const frag = document.createDocumentFragment();
-          frag.append(
-            rh(
-              "span",
-              derived(item$, (it) => it.v),
-            ),
-            document.createTextNode(";"),
-          );
-          return frag;
-        },
-      ),
-    );
+      // Single mount() handle owns and disposes the entire each() View without a wrapper scope
+      const unmount = mount(
+        container,
+        each(
+          list,
+          (it) => it.id,
+          (h, item$) => {
+            if (item$.peek().id === 0) {
+              return null;
+            }
+            const frag = document.createDocumentFragment();
+            frag.append(
+              h(
+                "span",
+                derived(item$, (it) => it.v),
+              ),
+              document.createTextNode(";"),
+            );
+            return frag;
+          },
+        ),
+      );
 
-    expect(container.textContent).toBe("one;");
+      expect(container.textContent).toBe("one;");
 
-    list.push({ id: 0, v: "skip" }, { id: 2, v: "two" });
-    flush();
-    expect(container.textContent).toBe("one;two;");
+      list.push({ id: 0, v: "skip" }, { id: 2, v: "two" });
+      flush();
+      expect(container.textContent).toBe("one;two;");
 
-    list.splice(0, 1);
-    flush();
-    expect(container.textContent).toBe("two;");
+      list.splice(0, 1);
+      flush();
+      expect(container.textContent).toBe("two;");
 
-    s.dispose();
-    unmount();
-    expect(container.childNodes.length).toBe(0);
+      unmount();
+      expect(container.childNodes.length).toBe(0);
+      list.dispose();
+    });
+
+    expect(report.leaks).toEqual([]);
   });
 
   it("throws on duplicate key in dev mode and skips check in prod mode", () => {
-    const s = scope();
-    const h = dom(s);
-    const items$ = writable([{ id: "x" }, { id: "x" }]);
+    const report = trackLeaks(() => {
+      const items$ = writable([{ id: "x" }, { id: "x" }]);
 
-    expect(() =>
-      h.each(
-        items$,
-        (i) => i.id,
-        (_item$, rh) => rh("li", "row"),
-      ),
-    ).toThrow("Duplicate key in each: x");
+      expect(() =>
+        each(
+          items$,
+          (i) => i.id,
+          (h) => h("li", "row"),
+        ),
+      ).toThrow("Duplicate key in each: x");
 
-    s.dispose();
-
-    setDevMode(false);
-    const s2 = scope();
-    const h2 = dom(s2);
-    const dup$ = writable([{ id: "x" }, { id: "x" }]);
-    expect(() =>
-      h2.each(
+      setDevMode(false);
+      const dup$ = writable([{ id: "x" }, { id: "x" }]);
+      const view = each(
         dup$,
         (i) => i.id,
-        (_item$, rh) => rh("li", "row"),
-      ),
-    ).not.toThrow();
-    s2.dispose();
+        (h) => h("li", "row"),
+      );
+      view.dispose();
+    });
+
+    expect(report.leaks).toEqual([]);
   });
 });
 
@@ -424,29 +442,38 @@ describe("dev outer-scope leak guard", () => {
       const items$ = writable([{ id: "1" }]);
 
       // Pure static outer h does not register on outer scope -> allowed
-      expect(() => h.when(show$, () => h("span", "static"))).not.toThrow();
+      const staticView = when(show$, () => h("span", "static"));
+      staticView.dispose();
 
-      // Reactive binding via outer h throws immediately in dev mode
-      expect(() => h.when(show$, () => h("span", text$))).toThrow(
-        "Outer `h` cannot register reactive bindings or dynamic regions inside a `when`/`match`/`each` callback",
+      // Reactive binding via outer h throws immediately in dev mode (without leaking branchSlot)
+      expect(() => when(show$, () => h("span", text$))).toThrow(
+        "Outer `h` cannot register reactive bindings or child views inside a `when`/`match`/`each` callback",
       );
 
       // Reactive text child via outer h throws immediately
-      expect(() => h.when(show$, () => h("span", [text$]))).toThrow("Outer `h` cannot register");
+      expect(() => when(show$, () => h("span", [text$]))).toThrow("Outer `h` cannot register");
 
-      // Nested outer h.when inside callback throws immediately
-      expect(() => h.when(show$, () => h.when(show$, () => h("span", "x")))).toThrow("Outer `h` cannot register");
+      // Adopting a child View onto outer h inside a callback throws immediately
+      const childView: View = { el: document.createElement("span"), dispose: () => {} };
+      expect(() => when(show$, () => h("div", [childView]))).toThrow("Outer `h` cannot register");
 
       // Outer h reactive class (both composite and direct Readable) throws immediately
-      expect(() => h.when(show$, () => h("span", { class: ["a", { b: show$ }] }))).toThrow("Outer `h` cannot register");
-      expect(() => h.when(show$, () => h("span", { class: text$ }))).toThrow("Outer `h` cannot register");
+      expect(() => when(show$, () => h("span", { class: ["a", { b: show$ }] }))).toThrow("Outer `h` cannot register");
+      expect(() => when(show$, () => h("span", { class: text$ }))).toThrow("Outer `h` cannot register");
 
       // Outer h ref returning a cleanup inside callback throws immediately
-      expect(() => h.when(show$, () => h("span", { ref: () => () => {} }))).toThrow("Outer `h` cannot register");
+      expect(() => when(show$, () => h("span", { ref: () => () => {} }))).toThrow("Outer `h` cannot register");
 
-      // Throwing inside h.each render cleans up the row scope without leaking
+      // Asynchronous branch activation still catches outer h
+      const asyncShow$ = writable(false);
+      const asyncView = when(asyncShow$, () => h("span", text$));
+      asyncShow$.set(true);
+      expect(() => flush()).toThrow("Outer `h` cannot register");
+      asyncView.dispose();
+
+      // Throwing inside each render cleans up row scopes and entries without leaking
       expect(() =>
-        h.each(
+        each(
           items$,
           (i) => i.id,
           () => h("li", text$),
@@ -467,16 +494,17 @@ describe("dev outer-scope leak guard", () => {
     const absent$ = writable<boolean>(false);
     const tab$ = writable<"a" | "b">("a");
     const keyed$ = writable<{ k: "a"; v: number } | { k: "b"; v: number }>({ k: "a", v: 1 });
-    expect(() => h2.when(show$, () => h2("span", { class: { on: show$ } }, text$))).not.toThrow();
+    const prodLeak = when(show$, () => h2("span", { class: { on: show$ } }, text$));
+    prodLeak.dispose();
     expect(
       h2("div", [
-        h2.when(
+        when(
           absent$,
-          (_v$, bh) => bh("span", "on"),
-          (fh) => fh("span", "fb"),
+          (h) => h("span", "on"),
+          (h) => h("span", "fb"),
         ),
-        h2.match(tab$, { a: (bh) => bh("span", "A") }),
-        h2.match(keyed$, "k", { a: (v$, bh) => bh("span", [v$.peek().v]) }),
+        match(tab$, { a: (h) => h("span", "A") }),
+        match(keyed$, "k", { a: (h, v$) => h("span", [v$.peek().v]) }),
       ]).textContent,
     ).toBe("fbA1");
     s2.dispose();

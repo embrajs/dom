@@ -26,23 +26,19 @@ export default defineConfig({
   },
   exports: [
     {
-      title: "{ dom, mount, listen, isView }",
-      code: "export { dom, mount, listen, isView } from './src'",
+      title: "{ dom, mount } (core)",
+      code: "export { dom, mount } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {
-      title: "{ dom }",
-      code: "export { dom } from './src'",
-      externals: ["@embra/disposable", "@embra/reactivity"],
+      title: "{ when, match, each } (control)",
+      code: "export { when, match, each } from './src'",
+      externals: ["@embra/disposable", "@embra/reactivity", "./utils"],
+      externalSymbols: ["dom"],
     },
     {
-      title: "{ mount }",
-      code: "export { mount } from './src'",
-      externals: ["@embra/disposable", "@embra/reactivity"],
-    },
-    {
-      title: "{ listen }",
-      code: "export { listen } from './src'",
+      title: "{ listen, isView } (utils)",
+      code: "export { listen, isView } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
   ],

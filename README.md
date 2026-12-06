@@ -10,7 +10,7 @@ Fine-grained reactive DOM primitives built on `@embra/reactivity` and `@embra/di
 
 ## Features
 
-- **Native real DOM, zero wrappers**: Every `h(...)` call returns a standard `HTMLElement`, and `h.when` / `h.match` / `h.each` return native `DocumentFragment`s—no virtual DOM, JSX compiler, or node wrapper layer.
+- **Native real DOM, zero wrappers**: Every `h(...)` call returns a standard `HTMLElement`, and `when` / `match` / `each` return self-owning `View<DocumentFragment>`s—no virtual DOM, JSX compiler, or node wrapper layer.
 - **Fine-grained updates on real elements**: Bind attributes, classes, styles, properties, text, events, and two-way form controls straight from `@embra/reactivity`, and wire global or imperative DOM events via `listen`.
 - **Self-owning, leak-free lifecycle**: Each component owns an `@embra/disposable` `Scope` internally and returns `{ el, dispose }` (`View`), composing upward automatically with zero scope drilling across components.
 - **Zero-build and AI-agent ready**: Tree-shakeable pure ESM with full HTML tag TypeScript autocomplete and inference, dev-only leak and duplicate-key guards pruned in production, synchronous tests via `flush()` and `trackLeaks()`, and a bundled `llms.txt` reference.
@@ -113,18 +113,18 @@ s.useAll([
 ]);
 ```
 
-### Conditional Views & Keyed Lists (`h.when` / `h.match` / `h.each`)
+### Conditional Views & Keyed Lists (`when` / `match` / `each`)
 
-Dynamic regions return native `DocumentFragment`s, own their child `Scope`s automatically (via `scopeOne` / `scopeMap`), and keep DOM alive whenever the active branch or key stays the same. Each callback receives its own scoped `h` parameter `(value$, h, ...)`—or can return any self-owning `View` component directly:
+Dynamic regions are standalone functions returning self-owning `View<DocumentFragment>`s (`{ el, dispose }`), own their child `Scope`s automatically (via `scopeOne` / `scopeMap`), and keep DOM alive whenever the active branch or key stays the same. Composing them inside `h(...)`, another branch callback, or `mount()` adopts and disposes them automatically. Each callback receives its own scoped `h` as its first parameter (shadowing any outer `h` naturally)—or can return any self-owning `View` component directly:
 
-- **`h.when(source$, render, fallback?)`**: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` stay mounted). Updates while present push into the narrowed `value$` without rebuilding DOM.
-- **`h.match(source$, cases | key | keyFn, ...)`**: matches primitive values directly (`h.match(tab$, { files: ..., search: ... })`), or switches by discriminant property name (`"status"`, auto-narrowing `value$`) / selector function while updating same-key changes in place.
-- **`h.each(source$, keyFn, render)`**: accepts `Readable<readonly T[]>` or `@embra/reactivity`'s `ReactiveList`. Each unique key renders once with `(item$, h, index$)`; untouched rows stay in place to preserve focus, scroll position, and CSS transitions.
+- **`when(source$, render, fallback?)`**: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` stay mounted). Updates while present push into the narrowed `value$` (`(h, value$) => ...`) without rebuilding DOM.
+- **`match(source$, cases | key | keyFn, ...)`**: matches primitive values directly (`match(tab$, { files: (h) => ..., search: (h) => ... })`), or switches by discriminant property name (`"status"`, auto-narrowing `value$` in `(h, value$) => ...`) / selector function while updating same-key changes in place.
+- **`each(source$, keyFn, render)`**: accepts `Readable<readonly T[]>` or `@embra/reactivity`'s `ReactiveList`. Each unique key renders once with `(h, item$, index$)`; untouched rows stay in place to preserve focus, scroll position, and CSS transitions.
 
 ```ts
 import { scope } from "@embra/disposable";
 import { derived, reactiveList, writable } from "@embra/reactivity";
-import { dom, mount } from "@embra/dom";
+import { dom, each, match, mount, when } from "@embra/dom";
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; count: number };
 
@@ -136,31 +136,31 @@ const todos = reactiveList([{ id: "a", title: "Write tests" }]);
 const selected$ = writable<{ id: string; title: string } | null>(null);
 
 const root = h("section", { class: "app" }, [
-  h.match(tab$, {
-    files: (bh) => bh("div", { class: "tab" }, "Files"),
-    search: (bh) => bh("div", { class: "tab" }, "Search"),
+  match(tab$, {
+    files: (h) => h("div", { class: "tab" }, "Files"),
+    search: (h) => h("div", { class: "tab" }, "Search"),
   }),
-  h.match(state$, "status", {
-    loading: (_s$, bh) => bh("p", "Loading..."),
-    error: (err$, bh) =>
-      bh(
+  match(state$, "status", {
+    loading: (h) => h("p", "Loading..."),
+    error: (h, err$) =>
+      h(
         "p",
         { class: "error" },
         derived(err$, (e) => e.message),
       ),
-    ready: (r$, bh) => bh("p", [derived(r$, (r) => `${r.count} items`)]),
+    ready: (h, r$) => h("p", [derived(r$, (r) => `${r.count} items`)]),
   }),
   h("ul", { class: "list" }, [
-    h.each(
+    each(
       todos,
       (t) => t.id,
-      (todo$, rh, index$) => rh("li", [derived([todo$, index$], (t, i) => `${i + 1}. ${t.title}`)]),
+      (h, todo$, index$) => h("li", [derived([todo$, index$], (t, i) => `${i + 1}. ${t.title}`)]),
     ),
   ]),
-  h.when(
+  when(
     selected$,
-    (item$, bh) => bh("aside", [derived(item$, (item) => item.title)]),
-    (fh) => fh("aside", "Select an item"),
+    (h, item$) => h("aside", [derived(item$, (item) => item.title)]),
+    (h) => h("aside", "Select an item"),
   ),
 ]);
 
@@ -169,7 +169,7 @@ s.use(mount(document.body, root));
 
 ### Composing Self-Owning Components & Imperative APIs (`View` / `mount`)
 
-Every component creates its own `const s = scope(); const h = dom(s);`, wires any browser APIs (`ResizeObserver`, canvas, pointer gestures, `listen(window, ...)`) directly onto native elements and `s`, and returns `{ el: root, dispose: s.dispose }`. Parent `h(...)`, `h.when` / `h.match` / `h.each`, and `mount()` automatically adopt child `View`s:
+Every component creates its own `const s = scope(); const h = dom(s);`, wires any browser APIs (`ResizeObserver`, canvas, pointer gestures, `listen(window, ...)`) directly onto native elements and `s`, and returns `{ el: root, dispose: s.dispose }`. Parent `h(...)`, `when` / `match` / `each`, and `mount()` automatically adopt child `View`s:
 
 ```ts
 import { scope } from "@embra/disposable";
@@ -196,7 +196,7 @@ function DetailPanel(title$: Readable<string>): View<HTMLElement> {
   return { el: root, dispose: s.dispose };
 }
 
-// Composes directly inside h(...), h.when(...), or a React useEffect(() => mount(ref.current!, ...), [])
+// Composes directly inside h(...), when(...), or a React useEffect(() => mount(ref.current!, ...), [])
 const s = scope();
 const h = dom(s);
 const app = h("main", [DetailPanel(derived(title$, (t) => t.trim()))]);
@@ -207,8 +207,8 @@ s.use(mount(document.body, app));
 
 - **Explicit `Readable` values only**: Reactive props and children accept `T | Readable<T>`, never arbitrary `() => T` thunks. Use `derived()` or `computed()` for derived values.
 - **Explicit CSS strings for `style`**: Numeric values are rejected by TypeScript so unitless properties like `opacity` or `z-index` never receive an accidental `px` suffix.
-- **No outer-`h` leaks in dynamic callbacks**: Always use the branch callback's own `h` parameter (or return a standalone `View`) inside `h.when` / `h.match` / `h.each`. Accidentally binding reactive state via an outer `h` throws immediately in development builds (pruned in production).
-- **Fail-fast dev checks & synchronous tests**: Duplicate keys in `h.each` and outer-`h` reactive leaks throw in development (pruned in production). Combine `@embra/reactivity`'s `flush()` with `@embra/disposable/debug`'s `trackLeaks()` for synchronous DOM and zero-leak assertions.
+- **No outer-`h` leaks in dynamic callbacks**: Name the branch callback's first parameter `h` to shadow any outer `h` (or return a standalone `View`) inside `when` / `match` / `each`. Accidentally binding reactive state or child views via an outer `h` throws immediately in development builds (pruned in production).
+- **Fail-fast dev checks & synchronous tests**: Duplicate keys in `each` and outer-`h` reactive leaks throw in development (pruned in production). Combine `@embra/reactivity`'s `flush()` with `@embra/disposable/debug`'s `trackLeaks()` for synchronous DOM and zero-leak assertions.
 
 ## Documentation
 

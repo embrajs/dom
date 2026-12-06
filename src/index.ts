@@ -1,3 +1,4 @@
+export { each, match, when } from "./control-flow";
 export { dom } from "./dom";
 export { listen } from "./listen";
 export { mount } from "./mount";

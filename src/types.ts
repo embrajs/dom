@@ -1,5 +1,5 @@
 import type { DisposableLike, Disposer, IDisposable, Scope } from "@embra/disposable";
-import type { Readable, ReadonlyReactiveList } from "@embra/reactivity";
+import type { Readable } from "@embra/reactivity";
 
 /**
  * Either a static value `T` or a reactive `Readable<T>`.
@@ -153,8 +153,9 @@ export type BindSpec<T extends Element = HTMLElement> = {
 
 /**
  * A self-owning UI unit pairing its root DOM node with a `dispose()` method.
- * Any component returning `{ el, dispose: s.dispose }` satisfies `View` and composes directly
- * as a child of `h(...)`, a branch result of `h.when` / `h.match` / `h.each`, or a target of {@link mount}.
+ * Any component returning `{ el, dispose: s.dispose }` (as well as `when`, `match`, and `each`)
+ * satisfies `View` and composes directly as a child of `h(...)`, a branch result of
+ * `when` / `match` / `each`, or a target of {@link mount}.
  *
  * @typeParam T - The root DOM node type.
  * @category Types
@@ -187,14 +188,14 @@ export type Child =
 export type Children = Child | readonly Children[];
 
 /**
- * Valid return value of a `h.when`, `h.match`, or `h.each` branch callback.
+ * Valid return value of a `when`, `match`, or `each` branch callback.
  *
  * @category Types
  */
 export type BranchResult = Node | View<Node> | null | undefined | false;
 
 /**
- * Value narrowed by `h.when` — excludes `null`, `undefined`, and `false` while preserving `0` and `""`.
+ * Value narrowed by `when` — excludes `null`, `undefined`, and `false` while preserving `0` and `""`.
  *
  * @category Types
  */
@@ -235,8 +236,8 @@ export type ElementOf<T extends string> = T extends keyof HTMLElementTagNameMap
  * Scope-bound DOM builder returned by {@link dom}.
  *
  * Call directly (`h(tag, spec?, children?)`) to construct real `HTMLElement`s with
- * static and reactive bindings, or use `h.when`, `h.match`, and `h.each` for scoped dynamic
- * regions returning native `DocumentFragment`s.
+ * static and reactive bindings, or read `h.scope` to register imperative cleanups
+ * on the active `Scope`.
  *
  * @category Core
  */
@@ -248,61 +249,6 @@ export interface Dom {
   /** Creates a real DOM element with children and no bindings spec. */
   <T extends TagName>(tag: T, children: Children): ElementOf<T>;
 
-  /** The `@embra/disposable` `Scope` owning all bindings, listeners, and dynamic regions created by this builder. */
+  /** The `@embra/disposable` `Scope` owning all bindings, listeners, and adopted child views created by this builder. */
   readonly scope: Scope;
-
-  /**
-   * Renders a dynamic DOM branch while `source$` is present (anything except `null`, `undefined`,
-   * or `false`; `0` and `""` count as present) and returns a native `DocumentFragment`.
-   *
-   * Subsequent updates while present update `value$` in place without rebuilding DOM.
-   * Use the callback's `h` parameter (bound to the branch's child `Scope`) for inline reactive elements,
-   * or return a standalone {@link View} component.
-   */
-  when<T>(
-    source$: Readable<T>,
-    render: (value$: Readable<Present<T>>, h: Dom) => BranchResult,
-    fallback?: (h: Dom) => BranchResult,
-  ): DocumentFragment;
-
-  /**
-   * Renders one of several branches matched directly by the primitive value of `source$`,
-   * returning a native `DocumentFragment`.
-   */
-  match<K extends string | number>(
-    source$: Readable<K>,
-    cases: Partial<Record<K, (h: Dom) => BranchResult>>,
-  ): DocumentFragment;
-  /**
-   * Renders one of several branches selected by a discriminant property name on `source$`,
-   * automatically narrowing `value$` per case and updating same-key changes in place without rebuilding DOM.
-   */
-  match<T, K extends keyof T>(
-    source$: Readable<T>,
-    key: T[K] extends string | number ? K : never,
-    cases: {
-      [P in T[K] & (string | number)]?: (value$: Readable<Extract<T, Record<K, P>>>, h: Dom) => BranchResult;
-    },
-  ): DocumentFragment;
-  /**
-   * Renders one of several branches selected by `keyFn`, updating same-key changes in place without rebuilding DOM.
-   */
-  match<T, K extends string | number>(
-    source$: Readable<T>,
-    keyFn: (value: T) => K,
-    cases: Partial<Record<K, (value$: Readable<T>, h: Dom) => BranchResult>>,
-  ): DocumentFragment;
-
-  /**
-   * Renders a keyed reactive list from a `Readable<readonly T[]>` or `ReadonlyReactiveList<T>`,
-   * returning a native `DocumentFragment`.
-   *
-   * Each unique key renders once with its own row `h` (bound to a per-key `Scope`), reactive `item$`,
-   * and reactive `index$`. Untouched DOM nodes stay in place to preserve focus, scroll position, and transitions.
-   */
-  each<T, K extends string | number>(
-    source$: Readable<readonly T[]> | ReadonlyReactiveList<T>,
-    keyFn: (item: T) => K,
-    render: (item$: Readable<T>, h: Dom, index$: Readable<number>) => BranchResult,
-  ): DocumentFragment;
 }

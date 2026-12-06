@@ -2,7 +2,7 @@ import { scope } from "@embra/disposable";
 import { trackLeaks } from "@embra/disposable/debug";
 import { derived, flush, type Readable, writable } from "@embra/reactivity";
 import { describe, expect, it } from "vitest";
-import { dom, listen, mount, type View } from "../src";
+import { dom, each, listen, mount, type View, when } from "../src";
 
 interface Item {
   id: string;
@@ -51,11 +51,11 @@ function Explorer(): View<HTMLElement> {
       h("span", { class: "count" }, [derived(filtered$, (l) => `${l.length} items`)]),
     ]),
     h("ul", { class: "list" }, [
-      h.each(
+      each(
         filtered$,
         (i) => i.id,
-        (item$, rh) =>
-          rh(
+        (h, item$) =>
+          h(
             "li",
             {
               class: ["row", { selected: derived([item$, selectedId$], (it, id) => it.id === id) }],
@@ -65,7 +65,7 @@ function Explorer(): View<HTMLElement> {
           ),
       ),
     ]),
-    h.when(selected$, (item$) => DetailPreview(item$)),
+    when(selected$, (_, item$) => DetailPreview(item$)),
   ]);
 
   s.use(

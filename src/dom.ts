@@ -1,52 +1,25 @@
-import { type DisposableLike, type Scope, scope, scopeMap, scopeOne } from "@embra/disposable";
-import {
-  isReadable,
-  isWritable,
-  type Owned,
-  type Readable,
-  type ReadonlyReactiveList,
-  type Writable,
-  watch,
-  writable,
-} from "@embra/reactivity";
+import type { DisposableLike, Scope } from "@embra/disposable";
+import { isReadable, isWritable, type Readable, watch } from "@embra/reactivity";
 import { listen } from "./listen";
-import type {
-  AttrValue,
-  BindSpec,
-  BranchResult,
-  Children,
-  Dom,
-  ElementOf,
-  MaybeReadable,
-  StyleValue,
-  TagName,
-} from "./types";
-import { isNode, isView, toNodes } from "./utils";
-
-interface KeyedEntry<T> {
-  item_: Owned<Writable<T>>;
-  index_: Owned<Writable<number>>;
-  nodes_: ChildNode[];
-  gen_: number;
-}
+import type { AttrValue, BindSpec, Children, Dom, ElementOf, MaybeReadable, StyleValue, TagName } from "./types";
+import { isNode, isView } from "./utils";
 
 const EMPTY: Record<string, any> = {};
-const EMPTY_NODES: ChildNode[] = [];
 
-function toClass(v: any, mode: number): string | null {
+function toClass(v: any, track?: boolean): string | null {
   if (typeof v === "string") {
     return v;
   }
   if (!v || typeof v !== "object") {
     return "";
   }
-  if (mode && isReadable(v)) {
-    return mode > 1 ? toClass(v.get(), 0) : null;
+  if (isReadable(v)) {
+    return track ? toClass(v.get(), true) : null;
   }
   let out = "";
   if (Array.isArray(v)) {
     for (const item of v) {
-      const part = toClass(item, mode);
+      const part = toClass(item, track);
       if (part === null) {
         return null;
       }
@@ -60,8 +33,8 @@ function toClass(v: any, mode: number): string | null {
   } else {
     for (const key in v) {
       let val = v[key];
-      if (mode && isReadable(val)) {
-        if (mode < 2) {
+      if (isReadable(val)) {
+        if (!track) {
           return null;
         }
         val = val.get();
@@ -78,52 +51,59 @@ function toClass(v: any, mode: number): string | null {
 }
 
 // Dev-only tracker preventing outer `h` from leaking bindings into an active child branch callback.
-const devBlockedScopes = new Set<Scope>();
+const devScopeIds = new WeakMap<Scope, number>();
+let devNextScopeId = 1;
+let devMinScopeId = 0;
 
-function runWithBlockedOuterScope<R>(outerScope: Scope, fn: () => R): R {
-  devBlockedScopes.add(outerScope);
+function getDevScopeId(s: Scope): number {
+  let id = devScopeIds.get(s);
+  if (id === undefined) {
+    id = devNextScopeId++;
+    devScopeIds.set(s, id);
+  }
+  return id;
+}
+
+/** @internal */
+export function runInBranchScope<R>(sub: Scope, fn: () => R): R {
+  const prevMin = devMinScopeId;
+  devMinScopeId = getDevScopeId(sub);
   try {
     return fn();
   } finally {
-    devBlockedScopes.delete(outerScope);
+    devMinScopeId = prevMin;
   }
 }
 
 function assertNotOuterScope(s: Scope): void {
-  if (devBlockedScopes.has(s)) {
+  if (devMinScopeId && getDevScopeId(s) < devMinScopeId) {
     throw new Error(
-      "Outer `h` cannot register reactive bindings or dynamic regions inside a `when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
+      "Outer `h` cannot register reactive bindings or child views inside a `when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
     );
   }
 }
 
-function mountBranchNodes(result: BranchResult, sub: Scope): ChildNode[] {
-  if (!result) {
-    return EMPTY_NODES;
-  }
-  const nodes = toNodes(isView(result) ? sub.use(result).el : result);
-  if (nodes.length) {
-    sub.use(() => {
-      for (const node of nodes) {
-        node.remove();
-      }
-    });
-  }
-  return nodes;
-}
-
-function bindMaybe<T>(value: MaybeReadable<T>, apply: (val: T) => void, s: Scope): void {
-  if (isReadable(value)) {
-    __DEV__ && assertNotOuterScope(s);
-    s.use(value.subscribe(apply));
+function setStyle(style: CSSStyleDeclaration, prop: string, value: StyleValue): void {
+  const v = value ?? "";
+  if (prop[0] === "-") {
+    style.setProperty(prop, v);
   } else {
-    apply(value);
+    (style as any)[prop] = v;
   }
 }
 
-function bindRecord<V>(
+function setAttr(el: Element, attr: string, value: AttrValue): void {
+  if (value == null || value === false) {
+    el.removeAttribute(attr);
+  } else {
+    el.setAttribute(attr, value === true ? "" : (value as string));
+  }
+}
+
+function bindRecord<T, V>(
+  target: T,
   input: Readonly<Record<string, MaybeReadable<V>>> | Readable<Readonly<Record<string, V>>>,
-  apply: (key: string, value: V | null) => void,
+  apply: (target: T, key: string, value: V | null) => void,
   s: Scope,
 ): void {
   if (isReadable(input)) {
@@ -133,12 +113,12 @@ function bindRecord<V>(
       input.subscribe((map) => {
         for (const key in prev) {
           if (!Object.hasOwn(map, key)) {
-            apply(key, null);
+            apply(target, key, null);
           }
         }
         for (const key in map) {
           if (prev[key] !== map[key]) {
-            apply(key, map[key]);
+            apply(target, key, map[key]);
           }
         }
         prev = map;
@@ -146,7 +126,13 @@ function bindRecord<V>(
     );
   } else {
     for (const key in input) {
-      bindMaybe(input[key], (v) => apply(key, v), s);
+      const val = input[key];
+      if (isReadable(val)) {
+        __DEV__ && assertNotOuterScope(s);
+        s.use(val.subscribe((v) => apply(target, key, v)));
+      } else {
+        apply(target, key, val);
+      }
     }
   }
 }
@@ -155,8 +141,20 @@ function bindControl<V>(el: any, prop: "value" | "checked", val: MaybeReadable<V
   if (isReadable(val)) {
     __DEV__ && assertNotOuterScope(s);
     let composing = false;
+    const sync = (next: any) => {
+      if (!composing && el[prop] !== next) {
+        el[prop] = next;
+      }
+    };
     if (isWritable(val) && "validity" in el) {
       const useIme = prop === "value" && el.tagName !== "SELECT";
+      const commit = () => {
+        if (!composing) {
+          val.set(el[prop]);
+          // Snap DOM back if a custom setter (e.g. withSetter) clamped/rejected back to the previous value.
+          sync(val.peek());
+        }
+      };
       if (useIme) {
         s.use(
           listen(el, "compositionstart", () => {
@@ -166,37 +164,13 @@ function bindControl<V>(el: any, prop: "value" | "checked", val: MaybeReadable<V
         s.use(
           listen(el, "compositionend", () => {
             composing = false;
-            val.set(el[prop]);
-            // Snap DOM back if a custom setter (e.g. withSetter) clamped/rejected back to the previous value.
-            const current = val.peek();
-            if (el[prop] !== current) {
-              el[prop] = current;
-            }
+            commit();
           }),
         );
       }
-      s.use(
-        listen(el, useIme ? "input" : "change", () => {
-          if (!composing) {
-            val.set(el[prop]);
-            const current = val.peek();
-            if (el[prop] !== current) {
-              el[prop] = current;
-            }
-          }
-        }),
-      );
+      s.use(listen(el, useIme ? "input" : "change", commit));
     }
-    s.use(
-      val.subscribe(
-        (next) => {
-          if (!composing && el[prop] !== next) {
-            el[prop] = next;
-          }
-        },
-        { sync: true },
-      ),
-    );
+    s.use(val.subscribe(sync, { sync: true }));
   } else {
     el[prop] = val;
   }
@@ -212,6 +186,8 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
     }
   } else if (isReadable(child)) {
     __DEV__ && assertNotOuterScope(s);
+    // Write `parent.textContent` directly for a sole root `Readable` to avoid a JS `Text` wrapper and
+    // `createTextNode` + `append` crossings; engines update single-text children in place (use `[child$]` with `ref` siblings).
     const target: Node = root ? parent : document.createTextNode("");
     if (!root) {
       parent.append(target);
@@ -241,45 +217,21 @@ function applySpec<T extends Element>(
       continue;
     }
     if (key === "class") {
-      if (val) {
-        const initial = toClass(val, 1);
-        if (initial === null) {
-          __DEV__ && assertNotOuterScope(s);
-          s.use(
-            watch(() => {
-              el.className = toClass(val, 2) as string;
-            }),
-          );
-        } else {
-          el.className = initial;
-        }
+      const initial = toClass(val);
+      if (initial === null) {
+        __DEV__ && assertNotOuterScope(s);
+        s.use(
+          watch(() => {
+            el.className = toClass(val, true) as string;
+          }),
+        );
+      } else if (initial) {
+        el.className = initial;
       }
     } else if (key === "style") {
-      const style = (el as unknown as HTMLElement).style;
-      bindRecord<StyleValue>(
-        val,
-        (prop, value) => {
-          const v = value ?? "";
-          if (prop[0] === "-") {
-            style.setProperty(prop, v);
-          } else {
-            (style as any)[prop] = v;
-          }
-        },
-        s,
-      );
+      bindRecord<CSSStyleDeclaration, StyleValue>((el as unknown as HTMLElement).style, val, setStyle, s);
     } else if (key === "attrs") {
-      bindRecord<AttrValue>(
-        val,
-        (attr, value) => {
-          if (value == null || value === false) {
-            el.removeAttribute(attr);
-          } else {
-            el.setAttribute(attr, value === true ? "" : (value as string));
-          }
-        },
-        s,
-      );
+      bindRecord<Element, AttrValue>(el, val, setAttr, s);
     } else if (key === "on") {
       for (const eventName in val) {
         const listener = val[eventName];
@@ -289,13 +241,16 @@ function applySpec<T extends Element>(
         }
       }
     } else if (key !== "value" && key !== "checked" && key !== "ref") {
-      bindMaybe(
-        val,
-        (v) => {
-          (el as any)[key] = v;
-        },
-        s,
-      );
+      if (isReadable(val)) {
+        __DEV__ && assertNotOuterScope(s);
+        s.use(
+          val.subscribe((v) => {
+            (el as any)[key] = v;
+          }),
+        );
+      } else {
+        (el as any)[key] = val;
+      }
     }
   }
 
@@ -322,69 +277,19 @@ function applySpec<T extends Element>(
   }
 }
 
-function mountSwitch(
-  parentScope: Scope,
-  label: string,
-  source$: Readable<any>,
-  cases: Record<any, (...args: any[]) => BranchResult>,
-  getKey?: (val: any) => any,
-): DocumentFragment {
-  __DEV__ && assertNotOuterScope(parentScope);
-  const frag = document.createDocumentFragment();
-  const anchor = document.createComment(label);
-  frag.append(anchor);
-  parentScope.use(() => anchor.remove());
-
-  const branchSlot = parentScope.use(scopeOne<Scope>());
-  let activeKey: any = EMPTY;
-  let inner$: Owned<Writable<any>> | null = null;
-
-  parentScope.use(
-    source$.subscribe((val) => {
-      const key = getKey ? getKey(val) : val;
-      if (key === activeKey) {
-        inner$?.set(val);
-        return;
-      }
-      activeKey = key;
-
-      const handler = Object.hasOwn(cases, key) ? cases[key] : undefined;
-      if (handler) {
-        const sub = branchSlot.use(scope());
-        const childH = dom(sub);
-        inner$ = getKey ? sub.use(writable(val)) : null;
-        const res = __DEV__
-          ? runWithBlockedOuterScope(parentScope, () => (inner$ ? handler(inner$, childH) : handler(childH)))
-          : inner$
-            ? handler(inner$, childH)
-            : handler(childH);
-        const nodes = mountBranchNodes(res, sub);
-        if (nodes.length) {
-          anchor.before(...nodes);
-        }
-      } else {
-        inner$ = null;
-        branchSlot.flush();
-      }
-    }),
-  );
-
-  return frag;
-}
-
 /**
  * Creates a lightweight DOM builder `h` bound to `scope`.
  *
  * Every call to `h(tag, spec?, children?)` returns a real native `HTMLElement` (zero wrapper
- * objects), and `h.when`, `h.match`, and `h.each` return native `DocumentFragment`s. All reactive
- * subscriptions, event listeners, adopted child {@link View}s, and dynamic regions are registered
- * directly on `scope` (or child branch scopes) and cleaned up deterministically on disposal.
+ * objects). All reactive subscriptions, event listeners, and adopted child {@link View}s (including
+ * dynamic regions from `when`, `match`, and `each`) are registered directly on `scope` and cleaned
+ * up deterministically on disposal.
  *
  * Components remain self-owning: each component creates its own `scope()` + `dom(s)` internally
  * and returns `{ el: root, dispose: s.dispose }` without accepting a parent `scope`.
  *
  * @param parentScope - The `@embra/disposable` `Scope` (e.g. `scope()` or `scopeSet()`) owning created bindings.
- * @returns A {@link Dom} builder function `h` with `.scope`, `.when`, `.match`, and `.each`.
+ * @returns A {@link Dom} builder function `h` with `.scope`.
  *
  * @example
  * ```ts
@@ -419,6 +324,8 @@ function mountSwitch(
  * @category Core
  */
 export function dom(parentScope: Scope): Dom {
+  __DEV__ && getDevScopeId(parentScope);
+
   function h<T extends TagName>(
     tag: T,
     specOrChildren?: BindSpec<ElementOf<T>> | Children,
@@ -444,91 +351,6 @@ export function dom(parentScope: Scope): Dom {
 
   const builder = h as Dom;
   (builder as { scope: Scope }).scope = parentScope;
-
-  builder.when = (source$, render, fallback) =>
-    mountSwitch(
-      parentScope,
-      __DEV__ ? "when" : "",
-      source$,
-      fallback ? { true: render, false: (_: any, h: Dom) => fallback(h) } : { true: render },
-      (val) => val != null && val !== false,
-    );
-
-  builder.match = ((source$: Readable<any>, keyOrCases: any, maybeCases?: any) =>
-    mountSwitch(
-      parentScope,
-      __DEV__ ? "match" : "",
-      source$,
-      maybeCases ?? keyOrCases,
-      maybeCases === undefined ? undefined : typeof keyOrCases === "function" ? keyOrCases : (val) => val[keyOrCases],
-    )) as Dom["match"];
-
-  builder.each = function each<T, K extends string | number>(
-    source$: Readable<readonly T[]> | ReadonlyReactiveList<T>,
-    keyFn: (item: T) => K,
-    render: (item$: Readable<T>, h: Dom, index$: Readable<number>) => BranchResult,
-  ): DocumentFragment {
-    __DEV__ && assertNotOuterScope(parentScope);
-    const frag = document.createDocumentFragment();
-    const anchor = document.createComment(__DEV__ ? "each" : "");
-    frag.append(anchor);
-    parentScope.use(() => anchor.remove());
-
-    const entries = parentScope.use(scopeMap<K>());
-    let gen = 0;
-
-    parentScope.use(
-      (isReadable(source$) ? source$ : source$.$).subscribe((raw: any) => {
-        const items: readonly T[] = Array.isArray(raw) ? raw : raw.array;
-        const nextEntries: KeyedEntry<T>[] = [];
-        const run = ++gen;
-
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          const key = keyFn(item);
-          let entry = entries.get(key) as KeyedEntry<T> | undefined;
-          if (entry) {
-            if (__DEV__ && entry.gen_ === run) {
-              throw new Error(`Duplicate key in each: ${String(key)}`);
-            }
-            entry.gen_ = run;
-            entry.item_.set(item);
-            entry.index_.set(i);
-          } else {
-            const sub = scope();
-            const item_ = sub.use(writable(item));
-            const index_ = sub.use(writable(i));
-            entry = entries.adopt(key, { item_, index_, nodes_: EMPTY_NODES, gen_: run }, sub.dispose);
-            const res = __DEV__
-              ? runWithBlockedOuterScope(parentScope, () => render(item_, dom(sub), index_))
-              : render(item_, dom(sub), index_);
-            entry.nodes_ = mountBranchNodes(res, sub);
-          }
-          nextEntries.push(entry);
-        }
-
-        for (const key of entries.keys()) {
-          if ((entries.get(key) as KeyedEntry<T>).gen_ !== run) {
-            entries.flush(key);
-          }
-        }
-
-        let cursor: ChildNode = anchor;
-        for (let i = nextEntries.length - 1; i >= 0; i--) {
-          const nodes = nextEntries[i].nodes_;
-          for (let j = nodes.length - 1; j >= 0; j--) {
-            const node = nodes[j];
-            if (node.nextSibling !== cursor) {
-              cursor.before(node);
-            }
-            cursor = node;
-          }
-        }
-      }),
-    );
-
-    return frag;
-  };
 
   return builder;
 }
