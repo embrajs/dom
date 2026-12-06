@@ -8,7 +8,7 @@ import {
   type Writable,
   writable,
 } from "@embra/reactivity";
-import { dom, runInBranchScope } from "./dom";
+import { dev_runInBranchScope, dom } from "./dom";
 import type { BranchResult, Dom, Present, View } from "./types";
 import { isView, toNodes } from "./utils";
 
@@ -68,7 +68,7 @@ function mountSwitch(
         const sub = branchSlot.use(scope());
         const childH = dom(sub);
         inner$ = getKey && key !== false ? sub.use(writable(val)) : null;
-        const res = __DEV__ ? runInBranchScope(sub, () => handler(childH, inner$)) : handler(childH, inner$);
+        const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(childH, inner$)) : handler(childH, inner$);
         const nodes = mountBranchNodes(res, sub);
         if (nodes.length) {
           anchor.before(...nodes);
@@ -217,7 +217,7 @@ export function each<T, K extends string | number>(
           const index_ = sub.use(writable(i));
           entry = entries.adopt(key, { item_, index_, nodes_: EMPTY_NODES, gen_: run }, sub.dispose);
           const res = __DEV__
-            ? runInBranchScope(sub, () => render(childH, item_, index_))
+            ? dev_runInBranchScope(sub, () => render(childH, item_, index_))
             : render(childH, item_, index_);
           entry.nodes_ = mountBranchNodes(res, sub);
         }

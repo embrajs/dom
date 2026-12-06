@@ -51,32 +51,32 @@ function toClass(v: any, track?: boolean): string | null {
 }
 
 // Dev-only tracker preventing outer `h` from leaking bindings into an active child branch callback.
-const devScopeIds = new WeakMap<Scope, number>();
-let devNextScopeId = 1;
-let devMinScopeId = 0;
+const dev_scopeIds = new WeakMap<Scope, number>();
+let dev_nextScopeId = 1;
+let dev_minScopeId = 0;
 
-function getDevScopeId(s: Scope): number {
-  let id = devScopeIds.get(s);
+function dev_getScopeId(s: Scope): number {
+  let id = dev_scopeIds.get(s);
   if (id === undefined) {
-    id = devNextScopeId++;
-    devScopeIds.set(s, id);
+    id = dev_nextScopeId++;
+    dev_scopeIds.set(s, id);
   }
   return id;
 }
 
 /** @internal */
-export function runInBranchScope<R>(sub: Scope, fn: () => R): R {
-  const prevMin = devMinScopeId;
-  devMinScopeId = getDevScopeId(sub);
+export function dev_runInBranchScope<R>(sub: Scope, fn: () => R): R {
+  const prevMin = dev_minScopeId;
+  dev_minScopeId = dev_getScopeId(sub);
   try {
     return fn();
   } finally {
-    devMinScopeId = prevMin;
+    dev_minScopeId = prevMin;
   }
 }
 
-function assertNotOuterScope(s: Scope): void {
-  if (devMinScopeId && getDevScopeId(s) < devMinScopeId) {
+function dev_assertNotOuterScope(s: Scope): void {
+  if (dev_minScopeId && dev_getScopeId(s) < dev_minScopeId) {
     throw new Error(
       "Outer `h` cannot register reactive bindings or child views inside a `when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
     );
@@ -107,7 +107,7 @@ function bindRecord<T, V>(
   s: Scope,
 ): void {
   if (isReadable(input)) {
-    __DEV__ && assertNotOuterScope(s);
+    __DEV__ && dev_assertNotOuterScope(s);
     let prev = EMPTY;
     s.use(
       input.subscribe((map) => {
@@ -128,7 +128,7 @@ function bindRecord<T, V>(
     for (const key in input) {
       const val = input[key];
       if (isReadable(val)) {
-        __DEV__ && assertNotOuterScope(s);
+        __DEV__ && dev_assertNotOuterScope(s);
         s.use(val.subscribe((v) => apply(target, key, v)));
       } else {
         apply(target, key, val);
@@ -139,7 +139,7 @@ function bindRecord<T, V>(
 
 function bindControl<V>(el: any, prop: "value" | "checked", val: MaybeReadable<V>, s: Scope): void {
   if (isReadable(val)) {
-    __DEV__ && assertNotOuterScope(s);
+    __DEV__ && dev_assertNotOuterScope(s);
     let composing = false;
     const sync = (next: any) => {
       if (!composing && el[prop] !== next) {
@@ -185,7 +185,7 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
       appendChildren(parent, item, s);
     }
   } else if (isReadable(child)) {
-    __DEV__ && assertNotOuterScope(s);
+    __DEV__ && dev_assertNotOuterScope(s);
     // Write `parent.textContent` directly for a sole root `Readable` to avoid a JS `Text` wrapper and
     // `createTextNode` + `append` crossings; engines update single-text children in place (use `[child$]` with `ref` siblings).
     const target: Node = root ? parent : document.createTextNode("");
@@ -198,7 +198,7 @@ function appendChildren(parent: Element, child: Children | undefined, s: Scope, 
       }),
     );
   } else if (isView(child)) {
-    __DEV__ && assertNotOuterScope(s);
+    __DEV__ && dev_assertNotOuterScope(s);
     parent.append(s.use(child).el);
   } else {
     parent.append(child as Node | string);
@@ -219,7 +219,7 @@ function applySpec<T extends Element>(
     if (key === "class") {
       const initial = toClass(val);
       if (initial === null) {
-        __DEV__ && assertNotOuterScope(s);
+        __DEV__ && dev_assertNotOuterScope(s);
         s.use(
           watch(() => {
             el.className = toClass(val, true) as string;
@@ -236,13 +236,13 @@ function applySpec<T extends Element>(
       for (const eventName in val) {
         const listener = val[eventName];
         if (listener) {
-          __DEV__ && assertNotOuterScope(s);
+          __DEV__ && dev_assertNotOuterScope(s);
           s.use(listen(el, eventName, listener as EventListener));
         }
       }
     } else if (key !== "value" && key !== "checked" && key !== "ref") {
       if (isReadable(val)) {
-        __DEV__ && assertNotOuterScope(s);
+        __DEV__ && dev_assertNotOuterScope(s);
         s.use(
           val.subscribe((v) => {
             (el as any)[key] = v;
@@ -267,7 +267,7 @@ function applySpec<T extends Element>(
   if (spec.ref) {
     const cleanup = spec.ref(el);
     if (cleanup != null) {
-      __DEV__ && assertNotOuterScope(s);
+      __DEV__ && dev_assertNotOuterScope(s);
       if (Array.isArray(cleanup)) {
         s.useAll(cleanup);
       } else {
@@ -324,7 +324,7 @@ function applySpec<T extends Element>(
  * @category Core
  */
 export function dom(parentScope: Scope): Dom {
-  __DEV__ && getDevScopeId(parentScope);
+  __DEV__ && dev_getScopeId(parentScope);
 
   function h<T extends TagName>(
     tag: T,
