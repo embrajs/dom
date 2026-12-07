@@ -26,8 +26,8 @@ export default defineConfig({
   },
   exports: [
     {
-      title: "{ view, mount, createH, svg } (core)",
-      code: "export { view, mount, createH, svg } from './src'",
+      title: "{ view, mount, createH } (core)",
+      code: "export { view, mount, createH } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {
@@ -45,6 +45,11 @@ export default defineConfig({
       title: "{ trackFocus, trackSize, trackPointerDrag, trackDragOver }",
       code: "export { trackFocus, trackSize, trackPointerDrag, trackDragOver } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
+    },
+    {
+      title: "{ svg }",
+      code: "export { svg } from './src'",
+      externals: ["@embra/disposable", "@embra/reactivity", "./dom", "./listen"],
     },
   ],
 });
