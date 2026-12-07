@@ -2,14 +2,14 @@ import { scope } from "@embra/disposable";
 import { trackLeaks } from "@embra/disposable/debug";
 import { derived, flush, reactiveList, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
-import { dom, each, isView, match, mount, type View, when } from "../src";
+import { createH, each, isView, match, mount, type View, view, when } from "../src";
 import { setDevMode } from "./setup";
 
 describe("when", () => {
   it("keeps DOM stable across present updates and treats 0 and empty string as present", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const val$ = writable<number | string | null | undefined | false>(0);
       let renderCount = 0;
 
@@ -53,30 +53,30 @@ describe("when", () => {
   it("supports fallback without redundant remounts, standalone mount(), and View / Fragment / null results", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const user$ = writable<{ name: string } | null | undefined>(null);
       let fallbackMounts = 0;
       let fallbackCleanups = 0;
       let viewDisposes = 0;
 
       function UserBadge(u$: ReturnType<typeof writable<{ name: string }>>): View<DocumentFragment> {
-        const sub = scope();
-        const vh = dom(sub);
-        sub.use(() => {
-          viewDisposes++;
+        return view((vh) => {
+          vh.scope.use(() => {
+            viewDisposes++;
+          });
+          const frag = document.createDocumentFragment();
+          frag.append(
+            vh(
+              "b",
+              derived(u$, (u) => u.name),
+            ),
+            document.createTextNode("!"),
+          );
+          return frag;
         });
-        const frag = document.createDocumentFragment();
-        frag.append(
-          vh(
-            "b",
-            derived(u$, (u) => u.name),
-          ),
-          document.createTextNode("!"),
-        );
-        return { el: frag, dispose: sub.dispose };
       }
 
-      const view = when(
+      const region = when(
         user$,
         (_, u$) => UserBadge(u$ as ReturnType<typeof writable<{ name: string }>>),
         (h) => {
@@ -87,9 +87,9 @@ describe("when", () => {
           return h("p", "empty");
         },
       );
-      expect(isView(view)).toBe(true);
+      expect(isView(region)).toBe(true);
 
-      const root = h("div", [view]);
+      const root = h("div", [region]);
 
       expect(fallbackMounts).toBe(1);
       expect(root.textContent).toBe("empty");
@@ -153,7 +153,7 @@ describe("match", () => {
   it("matches primitive values directly with 2 arguments", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const tab$ = writable<"files" | "search" | "other">("files");
       const disposed: string[] = [];
 
@@ -196,7 +196,7 @@ describe("match", () => {
   it("switches branches by discriminant property and updates same-key branch in place", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const state$ = writable<AsyncState>({ status: "loading" });
       let readyMounts = 0;
 
@@ -239,7 +239,7 @@ describe("match", () => {
 
   it("supports keyFn selector and partial cases with unhandled keys", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
     const num$ = writable(0);
 
     const root = h("div", [
@@ -271,7 +271,7 @@ describe("each", () => {
   it("reconciles keyed Readable arrays incrementally without moving untouched DOM nodes", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const items$ = writable([
         { id: "a", label: "A" },
         { id: "b", label: "B" },
@@ -420,12 +420,12 @@ describe("each", () => {
 
       setDevMode(false);
       const dup$ = writable([{ id: "x" }, { id: "x" }]);
-      const view = each(
+      const listView = each(
         dup$,
         (i) => i.id,
         (h) => h("li", "row"),
       );
-      view.dispose();
+      listView.dispose();
     });
 
     expect(report.leaks).toEqual([]);
@@ -433,10 +433,10 @@ describe("each", () => {
 });
 
 describe("dev outer-scope leak guard", () => {
-  it("throws in dev mode when outer h registers bindings inside when/match/each callbacks, and skips check in prod", () => {
+  it("throws in dev mode when outer h registers bindings inside view/when/match/each callbacks, and skips check in prod", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const text$ = writable("hi");
       const show$ = writable(true);
       const items$ = writable([{ id: "1" }]);
@@ -447,8 +447,11 @@ describe("dev outer-scope leak guard", () => {
 
       // Reactive binding via outer h throws immediately in dev mode (without leaking branchSlot)
       expect(() => when(show$, () => h("span", text$))).toThrow(
-        "Outer `h` cannot register reactive bindings or child views inside a `when`/`match`/`each` callback",
+        "Outer `h` cannot register reactive bindings or child views inside a `view`/`when`/`match`/`each` callback",
       );
+
+      // Reactive binding via outer h inside nested view() throws immediately (and disposes inner scope cleanly)
+      expect(() => view(() => h("span", text$))).toThrow("Outer `h` cannot register");
 
       // Reactive text child via outer h throws immediately
       expect(() => when(show$, () => h("span", [text$]))).toThrow("Outer `h` cannot register");
@@ -488,7 +491,7 @@ describe("dev outer-scope leak guard", () => {
     // Production mode disables the dev guard completely across when / match / each
     setDevMode(false);
     const s2 = scope();
-    const h2 = dom(s2);
+    const h2 = createH(s2);
     const text$ = writable("hi");
     const show$ = writable(true);
     const absent$ = writable<boolean>(false);

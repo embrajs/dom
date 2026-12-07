@@ -1,5 +1,5 @@
 export { each, match, when } from "./control-flow";
-export { dom } from "./dom";
+export { createH, view } from "./dom";
 export { listen } from "./listen";
 export { mount } from "./mount";
 export type {
@@ -11,9 +11,9 @@ export type {
   Children,
   ClassInput,
   ClassValue,
-  Dom,
   ElementOf,
   EventHandlers,
+  H,
   MaybeReadable,
   MountHost,
   MountTarget,

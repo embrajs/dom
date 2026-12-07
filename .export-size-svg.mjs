@@ -26,15 +26,15 @@ export default defineConfig({
   },
   exports: [
     {
-      title: "{ dom, mount } (core)",
-      code: "export { dom, mount } from './src'",
+      title: "{ view, mount, createH } (core)",
+      code: "export { view, mount, createH } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {
       title: "{ when, match, each } (control)",
       code: "export { when, match, each } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity", "./utils"],
-      externalSymbols: ["dom"],
+      externalSymbols: ["createH"],
     },
     {
       title: "{ listen, isView } (utils)",

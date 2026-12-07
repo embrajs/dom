@@ -9,8 +9,8 @@ import { isView, toNodes } from "./utils";
  * that removes the mounted DOM node(s) and disposes the `View` (if applicable).
  *
  * Works standalone (`const unmount = mount(document.body, App())`), with `using`
- * (`using _ = mount(document.body, Dialog())`), inside `@embra/disposable`
- * (`s.use(mount(host, child))`), or directly as a React `useEffect` callback
+ * (`using _ = mount(document.body, Dialog())`), adopted by a parent scope for portals
+ * (`h.scope.use(mount(document.body, Dialog()))`), or directly as a React `useEffect` callback
  * (`useEffect(() => mount(ref.current!, App()), [])`).
  *
  * @param host - Target container (`Element` / `DocumentFragment`) or `Comment` anchor (inserts before anchor).
@@ -19,19 +19,17 @@ import { isView, toNodes } from "./utils";
  *
  * @example
  * ```ts
- * import { scope } from "@embra/disposable";
  * import { writable } from "@embra/reactivity";
- * import { dom, mount, type View } from "@embra/dom";
+ * import { mount, view } from "@embra/dom";
  *
- * function Counter(): View<HTMLDivElement> {
- *   const s = scope();
- *   const h = dom(s);
+ * function Counter() {
  *   const count$ = writable(0);
- *   const root = h("div", { class: "counter" }, [
- *     h("span", ["Count: ", count$]),
- *     h("button", { on: { click: () => count$.update((n) => n + 1) } }, "+1"),
- *   ]);
- *   return { el: root, dispose: s.dispose };
+ *   return view((h) =>
+ *     h("div", { class: "counter" }, [
+ *       h("span", ["Count: ", count$]),
+ *       h("button", { on: { click: () => count$.update((n) => n + 1) } }, "+1"),
+ *     ]),
+ *   );
  * }
  *
  * const unmount = mount(document.body, Counter());

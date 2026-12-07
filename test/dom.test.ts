@@ -1,13 +1,14 @@
 import { scope, scopeSet } from "@embra/disposable";
-import { trackLeaks } from "@embra/disposable/debug";
-import { flush, writable } from "@embra/reactivity";
+import { inspect, trackLeaks } from "@embra/disposable/debug";
+import { flush, type Writable, writable } from "@embra/reactivity";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { type BindSpec, dom, isView, type MaybeReadable, mount, type View } from "../src";
+import { type BindSpec, createH, isView, type MaybeReadable, mount, type View, view } from "../src";
+import { setDevMode } from "./setup";
 
-describe("dom, h, isView, mount", () => {
+describe("view, createH, isView, mount", () => {
   it("creates native typed HTMLElements from HTML and custom tag names", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
 
     expect(h.scope).toBe(s);
 
@@ -54,20 +55,80 @@ describe("dom, h, isView, mount", () => {
     s.dispose();
   });
 
+  it("supports view() for Node/View results, ScopeOptions, construction-error cleanup, and prod mode", () => {
+    const report = trackLeaks(() => {
+      const count$ = writable(1);
+      const cleanup = vi.fn();
+
+      // Node result + ScopeOptions
+      const counter = view(
+        (h) => {
+          expect(inspect(h.scope).name).toBe("Counter");
+          h.scope.use(cleanup);
+          return h("div", ["Count: ", count$]);
+        },
+        { name: "Counter" },
+      );
+      expect(isView(counter)).toBe(true);
+      expect(counter.el).toBeInstanceOf(HTMLDivElement);
+      expect(counter.el.textContent).toBe("Count: 1");
+
+      count$.set(2);
+      flush();
+      expect(counter.el.textContent).toBe("Count: 2");
+      counter.dispose();
+      expect(cleanup).toHaveBeenCalledTimes(1);
+
+      // Returning a child View adopts it into the outer view scope
+      const innerCleanup = vi.fn();
+      const outerCleanup = vi.fn();
+      const wrapped = view((h) => {
+        h.scope.use(outerCleanup);
+        return view((innerH) => {
+          innerH.scope.use(innerCleanup);
+          return innerH("span", "inner");
+        });
+      });
+      expect(wrapped.el).toBeInstanceOf(HTMLSpanElement);
+      expect(wrapped.el.textContent).toBe("inner");
+      wrapped.dispose();
+      expect(innerCleanup).toHaveBeenCalledTimes(1);
+      expect(outerCleanup).toHaveBeenCalledTimes(1);
+
+      // Throwing inside view() disposes already-registered resources with zero leaks
+      const partialCleanup = vi.fn();
+      expect(() =>
+        view((h) => {
+          h.scope.use(partialCleanup);
+          throw new Error("boom");
+        }),
+      ).toThrow("boom");
+      expect(partialCleanup).toHaveBeenCalledTimes(1);
+
+      // Production mode skips dev_runInBranchScope
+      setDevMode(false);
+      const prodView = view((h) => h("p", "prod"));
+      expect(prodView.el.textContent).toBe("prod");
+      prodView.dispose();
+    });
+
+    expect(report.leaks).toEqual([]);
+  });
+
   it("supports spec, inline variable capture, all child forms (including nested arrays), and adopts View children", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const count$ = writable<number | null>(1);
       const childDisposed = vi.fn();
       const rawSpan = document.createElement("span");
       rawSpan.textContent = "raw";
 
       function ChildWidget(): View<HTMLParagraphElement> {
-        const sub = scope();
-        const ch = dom(sub);
-        sub.use(childDisposed);
-        return { el: ch("p", { class: "child" }, "widget"), dispose: sub.dispose };
+        return view((ch) => {
+          ch.scope.use(childDisposed);
+          return ch("p", { class: "child" }, "widget");
+        });
       }
 
       let capturedInput: HTMLInputElement;
@@ -121,25 +182,56 @@ describe("dom, h, isView, mount", () => {
     expect(report.leaks).toEqual([]);
   });
 
-  it("works with scopeSet as well as scope", () => {
-    const s = scopeSet();
-    const h = dom(s);
-    const val$ = writable<string | null>("a");
-    const span = h("span", [val$]);
-    expect(span.textContent).toBe("a");
+  it("works with scopeSet and class-based widgets via createH(this.#s)", () => {
+    const report = trackLeaks(() => {
+      class SearchBox implements View<HTMLDivElement> {
+        readonly #s = scope({ name: "SearchBox" });
+        readonly #input: HTMLInputElement;
+        readonly el: HTMLDivElement;
+        readonly dispose = this.#s.dispose;
 
-    val$.set("b");
-    flush();
-    expect(span.textContent).toBe("b");
+        constructor(query$: Writable<string>) {
+          const h = createH(this.#s);
+          this.#input = h("input", { type: "search", value: query$ });
+          this.el = h("div", { class: "search-box" }, [this.#input]);
+        }
 
-    val$.set(null);
-    flush();
-    expect(span.textContent).toBe("");
+        get value() {
+          return this.#input.value;
+        }
+      }
 
-    s.dispose();
-    val$.set("c");
-    flush();
-    expect(span.textContent).toBe("");
+      const query$ = writable("hi");
+      const box = new SearchBox(query$);
+      const container = document.createElement("div");
+      const unmount = mount(container, box);
+      expect(box.value).toBe("hi");
+      query$.set("bye");
+      expect(box.value).toBe("bye");
+      unmount();
+      expect(container.childNodes.length).toBe(0);
+
+      const s = scopeSet();
+      const h = createH(s);
+      const val$ = writable<string | null>("a");
+      const span = h("span", [val$]);
+      expect(span.textContent).toBe("a");
+
+      val$.set("b");
+      flush();
+      expect(span.textContent).toBe("b");
+
+      val$.set(null);
+      flush();
+      expect(span.textContent).toBe("");
+
+      s.dispose();
+      val$.set("c");
+      flush();
+      expect(span.textContent).toBe("");
+    });
+
+    expect(report.leaks).toEqual([]);
   });
 
   it("identifies View objects via isView and handles cross-realm DOM nodes", () => {
@@ -174,7 +266,7 @@ describe("dom, h, isView, mount", () => {
     expect(frameDoc.body.textContent).toBe("");
 
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
     const host = h("div", frameSpan);
     expect(host.textContent).toBe("x");
     s.dispose();
@@ -226,12 +318,12 @@ describe("dom, h, isView, mount", () => {
       container.append(header, anchor, footer);
 
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const frag = document.createDocumentFragment();
       frag.append(h("span", "A"), h("span", "B"));
-      const view: View<DocumentFragment> = { el: frag, dispose: s.dispose };
+      const fragView: View<DocumentFragment> = { el: frag, dispose: s.dispose };
 
-      const unmountView = mount(anchor, view);
+      const unmountView = mount(anchor, fragView);
       expect(container.textContent).toBe("HABF");
       expect(s.disposed).toBe(false);
 

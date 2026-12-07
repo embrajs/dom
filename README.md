@@ -36,81 +36,70 @@ npm add @embra/dom @embra/reactivity @embra/disposable
 ## Quick Start
 
 ```ts
-import { scope } from "@embra/disposable";
 import { derived, writable } from "@embra/reactivity";
-import { dom, mount, type View } from "@embra/dom";
+import { mount, view } from "@embra/dom";
 
-function Counter(): View<HTMLDivElement> {
-  const s = scope();
-  const h = dom(s);
+function Counter() {
   const count$ = writable(0);
+  const disabled$ = derived(count$, (n) => n >= 10);
 
-  const root = h("div", { class: "counter" }, [
-    h("span", ["Count: ", count$]),
-    h(
-      "button",
-      {
-        disabled: derived(count$, (n) => n >= 10),
-        on: { click: () => count$.update((n) => n + 1) },
-      },
-      "+1",
-    ),
-  ]);
-
-  return { el: root, dispose: s.dispose };
+  return view((h) =>
+    h("div", { class: "counter" }, [
+      h("span", ["Count: ", count$]),
+      h("button", { disabled: disabled$, on: { click: () => count$.update((n) => n + 1) } }, "+1"),
+    ]),
+  );
 }
 
 const unmount = mount(document.body, Counter());
 
-// Disposes Counter's scope (signals + listeners) and removes <div> from document.body
+// Removes <div> from document.body and disposes Counter's scope (signals + listeners)
 unmount();
 ```
 
 ## Core Concepts
 
-### Building & Binding Real Elements (`dom` / `listen`)
+### Building & Binding Real Elements (`view` / `listen`)
 
-`const h = dom(s)` binds element creation to your local `@embra/disposable` `Scope` (`scope()` or `scopeSet()`). `h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or custom element tag, and returns the native element directly. Every binding accepts either a static value or a reactive `Readable`:
+`view((h) => el, options?)` builds a self-owning `View` (`{ el, dispose }`) backed by its own internal `@embra/disposable` `Scope` (accessible as `h.scope`; pass optional `ScopeOptions` like `{ name: "Field" }` for leak reports). `h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or custom element tag, and returns the native element directly. Every binding accepts either a static value or a reactive `Readable`:
 
 - `class`: sets `el.className` from strings, falsy values (`false`/`null`/`undefined`), boolean token maps, and arbitrarily nested arrays, with single-level `Readable`s allowed anywhere in static structures (no nested `Readable` inside a `Readable`).
 - `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map, passed as explicit CSS strings.
 - `attrs`: DOM attributes (`data-*`, `aria-*`, `role`, etc.; `false`/`null`/`undefined` removes; `true` sets `""`; also accepts a `Readable` attribute map).
 - **DOM properties (top-level)**: any writable property on the inferred element type (`id`, `disabled`, `type`, `placeholder`, `href`, `tabIndex`, `hidden`, `value`, `checked`, etc.) binds directly at the top level of `spec`. On form controls (`<input>`, `<textarea>`, `<select>`), `value` and `checked` automatically use synchronous controlled binding (`Readable` one-way, `Writable` two-way with IME handling and custom-setter snap-back; applied after children and other props so `<select>` and `type="checkbox"` work regardless of key order).
-- `on`: event listeners cleaned up automatically when `s` disposes.
-- `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned disposer/disposable (or array of them) is registered on `s` automatically (ideal for inline `ResizeObserver`, canvas, or third-party widget setup).
+- `on`: event listeners cleaned up automatically when `h.scope` disposes (for `AddEventListenerOptions` such as `passive` or `capture`, use `listen` inside `ref`).
+- `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned disposer/disposable (or array of them) is registered on `h.scope` automatically (ideal for inline `listen(...)`, `ResizeObserver`, canvas, or third-party widget setup).
 
-Because `h()` returns real native elements directly, capture references to nested elements inline with `let input: HTMLInputElement` (`input = h(...)`) without needing `!` or `ref`. Use `listen(target, type, fn, opts?)` (returning a `Disposer`) for global or external `EventTarget`s like `window` or `document`:
+`listen(target, type, fn, opts?)` returns a standalone `Disposer` for `window`, `document`, or optioned element listeners—return it directly from `ref` to keep element-scoped listeners co-located inside the DOM tree (and bound automatically to the active branch scope inside `when` / `match` / `each`), or register it via `h.scope.use(listen(...))` for cross-element or non-DOM listeners:
 
 ```ts
-import { scope } from "@embra/disposable";
 import { derived, withSetter, writable } from "@embra/reactivity";
-import { dom, listen, mount } from "@embra/dom";
+import { listen, mount, view } from "@embra/dom";
 
-const s = scope();
-const h = dom(s);
 const raw$ = writable("10");
 const digits$ = withSetter(raw$, (v: string) => raw$.set(v.replace(/\D/g, "")));
 
-let input: HTMLInputElement;
-const root = h("div", { class: "field" }, [
-  (input = h("input", {
-    type: "text",
-    placeholder: "Digits only",
-    value: digits$, // Writable -> two-way sync + IME + snap-back on rejected input
-    class: ["digits", { empty: derived(raw$, (v) => v.length === 0) }],
-    style: { "--chars": derived(raw$, (v) => String(v.length)) },
-  })),
-]);
-
-s.useAll([
-  mount(document.body, root),
-  listen(window, "keydown", (e) => {
-    if (e.key === "Escape") {
-      raw$.set("");
-      input.focus();
-    }
-  }),
-]);
+const unmount = mount(
+  document.body,
+  view((h) =>
+    h("div", { class: "field" }, [
+      h("input", {
+        type: "text",
+        placeholder: "Digits only",
+        value: digits$, // Writable -> two-way sync + IME + snap-back on rejected input
+        class: ["digits", { empty: derived(raw$, (v) => v.length === 0) }],
+        style: { "--chars": derived(raw$, (v) => String(v.length)) },
+        ref: (el) =>
+          listen(window, "keydown", (e) => {
+            if (e.key === "Escape") {
+              raw$.set("");
+              el.focus();
+            }
+          }),
+      }),
+    ]),
+  ),
+);
 ```
 
 ### Conditional Views & Keyed Lists (`when` / `match` / `each`)
@@ -122,92 +111,108 @@ Dynamic regions are standalone functions returning self-owning `View<DocumentFra
 - **`each(source$, keyFn, render)`**: accepts `Readable<readonly T[]>` or `@embra/reactivity`'s `ReactiveList`. Each unique key renders once with `(h, item$, index$)`; untouched rows stay in place to preserve focus, scroll position, and CSS transitions.
 
 ```ts
-import { scope } from "@embra/disposable";
 import { derived, reactiveList, writable } from "@embra/reactivity";
-import { dom, each, match, mount, when } from "@embra/dom";
+import { each, match, mount, view, when } from "@embra/dom";
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; count: number };
 
-const s = scope();
-const h = dom(s);
 const tab$ = writable<"files" | "search">("files");
 const state$ = writable<LoadState>({ status: "loading" });
 const todos = reactiveList([{ id: "a", title: "Write tests" }]);
 const selected$ = writable<{ id: string; title: string } | null>(null);
 
-const root = h("section", { class: "app" }, [
-  match(tab$, {
-    files: (h) => h("div", { class: "tab" }, "Files"),
-    search: (h) => h("div", { class: "tab" }, "Search"),
-  }),
-  match(state$, "status", {
-    loading: (h) => h("p", "Loading..."),
-    error: (h, err$) =>
-      h(
-        "p",
-        { class: "error" },
-        derived(err$, (e) => e.message),
+const unmount = mount(
+  document.body,
+  view((h) =>
+    h("section", { class: "app" }, [
+      match(tab$, {
+        files: (h) => h("div", { class: "tab" }, "Files"),
+        search: (h) => h("div", { class: "tab" }, "Search"),
+      }),
+      match(state$, "status", {
+        loading: (h) => h("p", "Loading..."),
+        error: (h, err$) =>
+          h(
+            "p",
+            { class: "error" },
+            derived(err$, (e) => e.message),
+          ),
+        ready: (h, r$) => h("p", [derived(r$, (r) => `${r.count} items`)]),
+      }),
+      h("ul", { class: "list" }, [
+        each(
+          todos,
+          (t) => t.id,
+          (h, todo$, index$) => h("li", [derived([todo$, index$], (t, i) => `${i + 1}. ${t.title}`)]),
+        ),
+      ]),
+      when(
+        selected$,
+        (h, item$) => h("aside", [derived(item$, (item) => item.title)]),
+        (h) => h("aside", "Select an item"),
       ),
-    ready: (h, r$) => h("p", [derived(r$, (r) => `${r.count} items`)]),
-  }),
-  h("ul", { class: "list" }, [
-    each(
-      todos,
-      (t) => t.id,
-      (h, todo$, index$) => h("li", [derived([todo$, index$], (t, i) => `${i + 1}. ${t.title}`)]),
-    ),
-  ]),
-  when(
-    selected$,
-    (h, item$) => h("aside", [derived(item$, (item) => item.title)]),
-    (h) => h("aside", "Select an item"),
+    ]),
   ),
-]);
-
-s.use(mount(document.body, root));
+);
 ```
 
-### Composing Self-Owning Components & Imperative APIs (`View` / `mount`)
+### Composing Components & Imperative Widgets (`view` / `createH` / `mount`)
 
-Every component creates its own `const s = scope(); const h = dom(s);`, wires any browser APIs (`ResizeObserver`, canvas, pointer gestures, `listen(window, ...)`) directly onto native elements and `s`, and returns `{ el: root, dispose: s.dispose }`. Parent `h(...)`, `when` / `match` / `each`, and `mount()` automatically adopt child `View`s:
+Prefer plain functions returning `view((h) => ...)` for most components—pure reactive state stays at the top of the function and `view(...)` owns the DOM scope automatically. For complex imperative widgets with methods and private DOM references (editors, split panes, canvas stages), use a `class` implementing `View` with `createH(this.#s)`. Both satisfy the exact same `View` contract and compose seamlessly into `h(...)`, `when` / `match` / `each`, and `mount()`:
 
 ```ts
 import { scope } from "@embra/disposable";
-import { derived, type Readable } from "@embra/reactivity";
-import { dom, mount, type View } from "@embra/dom";
+import { derived, type Readable, type Writable } from "@embra/reactivity";
+import { createH, mount, type View, view } from "@embra/dom";
 
-function DetailPanel(title$: Readable<string>): View<HTMLElement> {
-  const s = scope();
-  const h = dom(s);
-
-  const root = h(
-    "aside",
-    {
-      class: "detail",
-      ref: (el) => {
-        const ro = new ResizeObserver(() => {});
-        ro.observe(el);
-        return () => ro.disconnect();
+// Recommended default: function component with view()
+function DetailPanel(title$: Readable<string>) {
+  return view((h) =>
+    h(
+      "aside",
+      {
+        class: "detail",
+        ref: (el) => {
+          const ro = new ResizeObserver(() => {});
+          ro.observe(el);
+          return () => ro.disconnect();
+        },
       },
-    },
-    [h("h3", title$)],
+      [h("h3", title$)],
+    ),
   );
+}
 
-  return { el: root, dispose: s.dispose };
+// Advanced: stateful imperative widget class with createH(this.#s)
+class SearchBox implements View<HTMLDivElement> {
+  readonly #s = scope({ name: "SearchBox" });
+  readonly #input: HTMLInputElement;
+  readonly el: HTMLDivElement;
+  readonly dispose = this.#s.dispose;
+
+  constructor(query$: Writable<string>) {
+    const h = createH(this.#s);
+    this.#input = h("input", { type: "search", value: query$ });
+    this.el = h("div", { class: "search-box" }, [this.#input]);
+  }
+
+  focus() {
+    this.#input.focus();
+  }
 }
 
 // Composes directly inside h(...), when(...), or a React useEffect(() => mount(ref.current!, ...), [])
-const s = scope();
-const h = dom(s);
-const app = h("main", [DetailPanel(derived(title$, (t) => t.trim()))]);
-s.use(mount(document.body, app));
+const unmount = mount(
+  document.body,
+  view((h) => h("main", [new SearchBox(query$), DetailPanel(derived(title$, (t) => t.trim()))])),
+);
 ```
 
 ## Design Contracts
 
 - **Explicit `Readable` values only**: Reactive props and children accept `T | Readable<T>`, never arbitrary `() => T` thunks. Use `derived()` or `computed()` for derived values.
 - **Explicit CSS strings for `style`**: Numeric values are rejected by TypeScript so unitless properties like `opacity` or `z-index` never receive an accidental `px` suffix.
-- **No outer-`h` leaks in dynamic callbacks**: Name the branch callback's first parameter `h` to shadow any outer `h` (or return a standalone `View`) inside `when` / `match` / `each`. Accidentally binding reactive state or child views via an outer `h` throws immediately in development builds (pruned in production).
+- **No outer-`h` leaks in scoped callbacks**: Name the callback's first parameter `h` to shadow any outer `h` (or return a standalone `View`) inside `view` / `when` / `match` / `each`. Accidentally binding reactive state or child views via an outer `h` throws immediately in development builds (pruned in production).
 - **Fail-fast dev checks & synchronous tests**: Duplicate keys in `each` and outer-`h` reactive leaks throw in development (pruned in production). Combine `@embra/reactivity`'s `flush()` with `@embra/disposable/debug`'s `trackLeaks()` for synchronous DOM and zero-leak assertions.
 
 ## Documentation

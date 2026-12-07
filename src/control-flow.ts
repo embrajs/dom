@@ -8,8 +8,8 @@ import {
   type Writable,
   writable,
 } from "@embra/reactivity";
-import { dev_runInBranchScope, dom } from "./dom";
-import type { BranchResult, Dom, Present, View } from "./types";
+import { createH, dev_runInBranchScope } from "./dom";
+import type { BranchResult, H, Present, View } from "./types";
 import { isView, toNodes } from "./utils";
 
 interface KeyedEntry<T> {
@@ -66,7 +66,7 @@ function mountSwitch(
       const handler = Object.hasOwn(cases, key) ? cases[key] : undefined;
       if (handler) {
         const sub = branchSlot.use(scope());
-        const childH = dom(sub);
+        const childH = createH(sub);
         inner$ = getKey && key !== false ? sub.use(writable(val)) : null;
         const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(childH, inner$)) : handler(childH, inner$);
         const nodes = mountBranchNodes(res, sub);
@@ -112,8 +112,8 @@ function mountSwitch(
  */
 export function when<T>(
   source$: Readable<T>,
-  render: (h: Dom, value$: Readable<Present<T>>) => BranchResult,
-  fallback?: (h: Dom) => BranchResult,
+  render: (h: H, value$: Readable<Present<T>>) => BranchResult,
+  fallback?: (h: H) => BranchResult,
 ): View<DocumentFragment> {
   return mountSwitch(
     __DEV__ ? "when" : "",
@@ -131,7 +131,7 @@ export function when<T>(
  */
 export function match<K extends string | number>(
   source$: Readable<K>,
-  cases: Partial<Record<K, (h: Dom) => BranchResult>>,
+  cases: Partial<Record<K, (h: H) => BranchResult>>,
 ): View<DocumentFragment>;
 /**
  * Renders one of several branches selected by a discriminant property name on `source$`,
@@ -143,7 +143,7 @@ export function match<T, K extends keyof T>(
   source$: Readable<T>,
   key: T[K] extends string | number ? K : never,
   cases: {
-    [P in T[K] & (string | number)]?: (h: Dom, value$: Readable<Extract<T, Record<K, P>>>) => BranchResult;
+    [P in T[K] & (string | number)]?: (h: H, value$: Readable<Extract<T, Record<K, P>>>) => BranchResult;
   },
 ): View<DocumentFragment>;
 /**
@@ -154,7 +154,7 @@ export function match<T, K extends keyof T>(
 export function match<T, K extends string | number>(
   source$: Readable<T>,
   keyFn: (value: T) => K,
-  cases: Partial<Record<K, (h: Dom, value$: Readable<T>) => BranchResult>>,
+  cases: Partial<Record<K, (h: H, value$: Readable<T>) => BranchResult>>,
 ): View<DocumentFragment>;
 export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any): View<DocumentFragment> {
   return mountSwitch(
@@ -183,7 +183,7 @@ export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any)
 export function each<T, K extends string | number>(
   source$: Readable<readonly T[]> | ReadonlyReactiveList<T>,
   keyFn: (item: T) => K,
-  render: (h: Dom, item$: Readable<T>, index$: Readable<number>) => BranchResult,
+  render: (h: H, item$: Readable<T>, index$: Readable<number>) => BranchResult,
 ): View<DocumentFragment> {
   const frag = document.createDocumentFragment();
   const anchor = document.createComment(__DEV__ ? "each" : "");
@@ -212,7 +212,7 @@ export function each<T, K extends string | number>(
           entry.index_.set(i);
         } else {
           const sub = scope();
-          const childH = dom(sub);
+          const childH = createH(sub);
           const item_ = sub.use(writable(item));
           const index_ = sub.use(writable(i));
           entry = entries.adopt(key, { item_, index_, nodes_: EMPTY_NODES, gen_: run }, sub.dispose);

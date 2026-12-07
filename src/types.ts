@@ -123,7 +123,7 @@ type DomProps<T extends Element> = {
 };
 
 /**
- * Static and fine-grained reactive DOM bindings applied by {@link Dom | h()}.
+ * Static and fine-grained reactive DOM bindings applied by {@link H | h()}.
  *
  * Accepts the 5 special binding keys (`class`, `style`, `attrs`, `on`, `ref`) plus any writable
  * DOM property of element `T` directly at the top level (e.g. `id`, `disabled`, `type`, `placeholder`,
@@ -153,9 +153,9 @@ export type BindSpec<T extends Element = HTMLElement> = {
 
 /**
  * A self-owning UI unit pairing its root DOM node with a `dispose()` method.
- * Any component returning `{ el, dispose: s.dispose }` (as well as `when`, `match`, and `each`)
- * satisfies `View` and composes directly as a child of `h(...)`, a branch result of
- * `when` / `match` / `each`, or a target of {@link mount}.
+ * Created via {@link view}, control flow ({@link when} / {@link match} / {@link each}), or a
+ * `class` widget using {@link createH}; composes directly as a child of `h(...)`, a branch result
+ * of `when` / `match` / `each`, or a target of {@link mount}.
  *
  * @typeParam T - The root DOM node type.
  * @category Types
@@ -233,15 +233,15 @@ export type ElementOf<T extends string> = T extends keyof HTMLElementTagNameMap
   : HTMLElement;
 
 /**
- * Scope-bound DOM builder returned by {@link dom}.
+ * Scope-bound real-DOM element builder returned by {@link createH} and passed into {@link view},
+ * `when`, `match`, and `each` callbacks.
  *
- * Call directly (`h(tag, spec?, children?)`) to construct real `HTMLElement`s with
- * static and reactive bindings, or read `h.scope` to register imperative cleanups
- * on the active `Scope`.
+ * Call directly (`h(tag, spec?, children?)`) to construct real native `HTMLElement`s with
+ * static and reactive bindings, or read `h.scope` to register imperative cleanups on the active `Scope`.
  *
  * @category Core
  */
-export interface Dom {
+export interface H {
   /** Creates a real DOM element from an HTML or custom element tag name. */
   <T extends TagName>(tag: T): ElementOf<T>;
   /** Creates a real DOM element with static/reactive bindings and optional children. */

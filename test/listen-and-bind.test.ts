@@ -2,7 +2,7 @@ import { scope } from "@embra/disposable";
 import { trackLeaks } from "@embra/disposable/debug";
 import { batch, derived, flush, withSetter, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
-import { dom, listen } from "../src";
+import { createH, listen } from "../src";
 
 describe("listen", () => {
   it("attaches and detaches DOM event listeners", () => {
@@ -46,7 +46,7 @@ describe("h() bindings", () => {
   it("applies purely static bindings without registering unnecessary cleanups", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const span = h("span", { attrs: { "data-ready": true } }, "static");
       expect(span.textContent).toBe("static");
       expect(span.getAttribute("data-ready")).toBe("");
@@ -59,7 +59,7 @@ describe("h() bindings", () => {
   it("binds static and reactive text and cleans up on dispose", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
       const text$ = writable<string | number | null | undefined>("hello");
       const span = h("span", text$);
       expect(span.textContent).toBe("hello");
@@ -87,11 +87,11 @@ describe("h() bindings", () => {
   it("binds static and reactive class forms (strings, falsy, maps, nested arrays, and single-level Readables)", () => {
     const report = trackLeaks(() => {
       const s = scope();
-      const h = dom(s);
+      const h = createH(s);
 
       // Purely static forms register zero cleanups on scope
       const sStatic = scope();
-      const hs = dom(sStatic);
+      const hs = createH(sStatic);
       expect(hs("div", { class: "flex items-center w-0.5 hover:bg-blue-500" }).className).toBe(
         "flex items-center w-0.5 hover:bg-blue-500",
       );
@@ -180,7 +180,7 @@ describe("h() bindings", () => {
 
   it("binds static, per-property reactive, and whole reactive style maps", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
     const ratio$ = writable<string | null>("50%");
     const bg$ = writable<string | undefined>("red");
 
@@ -224,7 +224,7 @@ describe("h() bindings", () => {
 
   it("binds static, per-key reactive, and whole reactive attributes and properties", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
     const expanded$ = writable<boolean | string | null>(true);
     const disabled$ = writable(false);
 
@@ -296,7 +296,7 @@ describe("h() bindings", () => {
 
   it("binds static, read-only Readable, and two-way Writable form value with IME handling and <select> children", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
 
     const staticInput = h("input", { value: "init" });
     expect(staticInput.value).toBe("init");
@@ -376,7 +376,7 @@ describe("h() bindings", () => {
 
   it("binds static, read-only Readable, and two-way Writable checked state", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
 
     const staticCb = h("input", { checked: true, type: "checkbox" });
     expect(staticCb.checked).toBe(true);
@@ -413,7 +413,7 @@ describe("h() bindings", () => {
 
   it("binds event handlers and ignores undefined entries", () => {
     const s = scope();
-    const h = dom(s);
+    const h = createH(s);
     const onClick = vi.fn();
 
     const btn = h("button", { on: { click: onClick, mouseenter: undefined } });
@@ -431,20 +431,20 @@ describe("h() bindings", () => {
       const disposeObj = { dispose: vi.fn() };
 
       const s1 = scope();
-      dom(s1)("div", { ref: () => cleanup });
+      createH(s1)("div", { ref: () => cleanup });
       expect(cleanup).not.toHaveBeenCalled();
       s1.dispose();
       expect(cleanup).toHaveBeenCalledTimes(1);
 
       const s2 = scope();
-      dom(s2)("div", { ref: () => disposeObj });
+      createH(s2)("div", { ref: () => disposeObj });
       s2.dispose();
       expect(disposeObj.dispose).toHaveBeenCalledTimes(1);
 
       // Returning an array of DisposableLike / null / undefined registers all non-nullish cleanups in LIFO order
       const order: string[] = [];
       const sArr = scope();
-      dom(sArr)("div", {
+      createH(sArr)("div", {
         ref: () => [
           () => order.push("first"),
           null,
@@ -462,12 +462,12 @@ describe("h() bindings", () => {
       // Returning undefined (no return) or null registers no cleanup
       const seen: Element[] = [];
       const s3 = scope();
-      const el3 = dom(s3)("div", {
+      const el3 = createH(s3)("div", {
         ref: (el) => {
           seen.push(el);
         },
       });
-      dom(s3)("div", { ref: () => null });
+      createH(s3)("div", { ref: () => null });
       expect(seen).toEqual([el3]);
       expect(s3.size).toBe(0);
       s3.dispose();

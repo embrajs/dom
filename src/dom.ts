@@ -1,7 +1,7 @@
-import type { DisposableLike, Scope } from "@embra/disposable";
+import { type DisposableLike, type Scope, type ScopeOptions, scope } from "@embra/disposable";
 import { isReadable, isWritable, type Readable, watch } from "@embra/reactivity";
 import { listen } from "./listen";
-import type { AttrValue, BindSpec, Children, Dom, ElementOf, MaybeReadable, StyleValue, TagName } from "./types";
+import type { AttrValue, BindSpec, Children, ElementOf, H, MaybeReadable, StyleValue, TagName, View } from "./types";
 import { isNode, isView } from "./utils";
 
 const EMPTY: Record<string, any> = {};
@@ -78,7 +78,7 @@ export function dev_runInBranchScope<R>(sub: Scope, fn: () => R): R {
 function dev_assertNotOuterScope(s: Scope): void {
   if (dev_minScopeId && dev_getScopeId(s) < dev_minScopeId) {
     throw new Error(
-      "Outer `h` cannot register reactive bindings or child views inside a `when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
+      "Outer `h` cannot register reactive bindings or child views inside a `view`/`when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
     );
   }
 }
@@ -278,52 +278,47 @@ function applySpec<T extends Element>(
 }
 
 /**
- * Creates a lightweight DOM builder `h` bound to `scope`.
+ * Creates a real-DOM element builder `h` bound to an existing `@embra/disposable` `Scope`.
  *
  * Every call to `h(tag, spec?, children?)` returns a real native `HTMLElement` (zero wrapper
- * objects). All reactive subscriptions, event listeners, and adopted child {@link View}s (including
- * dynamic regions from `when`, `match`, and `each`) are registered directly on `scope` and cleaned
- * up deterministically on disposal.
+ * objects). All reactive subscriptions, event listeners, `ref` cleanups, and adopted child
+ * {@link View}s are registered directly on `parentScope` and cleaned up deterministically on
+ * disposal.
  *
- * Components remain self-owning: each component creates its own `scope()` + `dom(s)` internally
- * and returns `{ el: root, dispose: s.dispose }` without accepting a parent `scope`.
+ * Prefer {@link view} for function components and inline mounts. Use `createH(this.#s)` when a
+ * stateful `class` widget or custom lifecycle host owns its own `Scope` directly (never pass a
+ * parent component's `Scope` down into a child component).
  *
- * @param parentScope - The `@embra/disposable` `Scope` (e.g. `scope()` or `scopeSet()`) owning created bindings.
- * @returns A {@link Dom} builder function `h` with `.scope`.
+ * @param parentScope - The `@embra/disposable` `Scope` (e.g. `scope()` or `scopeSet()`) owned by the host.
+ * @returns An {@link H} builder function with `.scope`.
  *
  * @example
  * ```ts
  * import { scope } from "@embra/disposable";
- * import { derived, writable } from "@embra/reactivity";
- * import { dom, mount, type View } from "@embra/dom";
+ * import { type Writable } from "@embra/reactivity";
+ * import { createH, mount, type View } from "@embra/dom";
  *
- * function Counter(): View<HTMLDivElement> {
- *   const s = scope();
- *   const h = dom(s);
- *   const count$ = writable(0);
+ * class SearchBox implements View<HTMLDivElement> {
+ *   readonly #s = scope({ name: "SearchBox" });
+ *   readonly #input: HTMLInputElement;
+ *   readonly el: HTMLDivElement;
+ *   readonly dispose = this.#s.dispose;
  *
- *   const root = h("div", { class: "counter" }, [
- *     h("span", ["Count: ", count$]),
- *     h(
- *       "button",
- *       {
- *         disabled: derived(count$, (n) => n >= 10),
- *         on: { click: () => count$.update((n) => n + 1) },
- *       },
- *       "+1",
- *     ),
- *   ]);
+ *   constructor(query$: Writable<string>) {
+ *     const h = createH(this.#s);
+ *     this.#input = h("input", { type: "search", value: query$ });
+ *     this.el = h("div", { class: "search-box" }, [this.#input]);
+ *   }
  *
- *   return { el: root, dispose: s.dispose };
+ *   focus() {
+ *     this.#input.focus();
+ *   }
  * }
- *
- * const unmount = mount(document.body, Counter());
- * unmount();
  * ```
  *
  * @category Core
  */
-export function dom(parentScope: Scope): Dom {
+export function createH(parentScope: Scope): H {
   __DEV__ && dev_getScopeId(parentScope);
 
   function h<T extends TagName>(
@@ -349,8 +344,55 @@ export function dom(parentScope: Scope): Dom {
     return el;
   }
 
-  const builder = h as Dom;
+  const builder = h as H;
   (builder as { scope: Scope }).scope = parentScope;
 
   return builder;
+}
+
+/**
+ * Builds a self-owning {@link View} (`{ el, dispose }`) backed by its own internal
+ * `@embra/disposable` `Scope` (accessible inside the callback as `h.scope`).
+ *
+ * Recommended default for function components and inline {@link mount} calls: automatically binds
+ * the returned `Node` (or adopted child `View`) to the scope's `dispose`, disposes cleanly if `fn`
+ * throws during construction, and composes directly into `h(...)`, `when`/`match`/`each`, or `mount`.
+ *
+ * @param fn - Builder callback receiving a scoped {@link H} element builder `h` and returning a root `Node` or child `View`.
+ * @param options - Optional `@embra/disposable` `ScopeOptions` (e.g. `{ name }` for `@embra/disposable/debug` leak reports; ignored in production).
+ * @returns A self-owning {@link View} pairing the root node with `dispose`.
+ *
+ * @example
+ * ```ts
+ * import { derived, writable } from "@embra/reactivity";
+ * import { mount, view } from "@embra/dom";
+ *
+ * function Counter() {
+ *   const count$ = writable(0);
+ *   const disabled$ = derived(count$, (n) => n >= 10);
+ *
+ *   return view((h) =>
+ *     h("div", { class: "counter" }, [
+ *       h("span", ["Count: ", count$]),
+ *       h("button", { disabled: disabled$, on: { click: () => count$.update((n) => n + 1) } }, "+1"),
+ *     ]),
+ *   );
+ * }
+ *
+ * const unmount = mount(document.body, Counter());
+ * unmount();
+ * ```
+ *
+ * @category Core
+ */
+export function view<T extends Node>(fn: (h: H) => T | View<T>, options?: ScopeOptions): View<T> {
+  const s = scope(options);
+  const h = createH(s);
+  try {
+    const res = __DEV__ ? dev_runInBranchScope(s, () => fn(h)) : fn(h);
+    return { el: isView(res) ? (s.use(res).el as T) : res, dispose: s.dispose };
+  } catch (err) {
+    s.dispose();
+    throw err;
+  }
 }

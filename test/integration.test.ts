@@ -1,8 +1,7 @@
-import { scope } from "@embra/disposable";
 import { trackLeaks } from "@embra/disposable/debug";
 import { derived, flush, type Readable, writable } from "@embra/reactivity";
 import { describe, expect, it } from "vitest";
-import { dom, each, listen, mount, type View, when } from "../src";
+import { each, listen, mount, type View, view, when } from "../src";
 
 interface Item {
   id: string;
@@ -10,21 +9,17 @@ interface Item {
 }
 
 function DetailPreview(item$: Readable<Item>): View<HTMLElement> {
-  const s = scope();
-  const h = dom(s);
-  const root = h("aside", { class: "detail" }, [
-    h(
-      "h3",
-      derived(item$, (i) => i.title),
-    ),
-  ]);
-  return { el: root, dispose: s.dispose };
+  return view((h) =>
+    h("aside", { class: "detail" }, [
+      h(
+        "h3",
+        derived(item$, (i) => i.title),
+      ),
+    ]),
+  );
 }
 
 function Explorer(): View<HTMLElement> {
-  const s = scope();
-  const h = dom(s);
-
   const items$ = writable<Item[]>([
     { id: "1", title: "Reactivity" },
     { id: "2", title: "Disposable" },
@@ -39,47 +34,43 @@ function Explorer(): View<HTMLElement> {
   });
   const selected$ = derived([items$, selectedId$], (items, id) => items.find((i) => i.id === id) ?? null);
 
-  let search: HTMLInputElement;
-
-  const root = h("section", { class: "explorer" }, [
-    h("header", { class: "toolbar" }, [
-      (search = h("input", {
-        class: "search",
-        attrs: { type: "search" },
-        value: query$,
-      })),
-      h("span", { class: "count" }, [derived(filtered$, (l) => `${l.length} items`)]),
+  return view((h) =>
+    h("section", { class: "explorer" }, [
+      h("header", { class: "toolbar" }, [
+        h("input", {
+          class: "search",
+          attrs: { type: "search" },
+          value: query$,
+          ref: (el) =>
+            listen(el, "keydown", (e) => {
+              if (e.key === "Escape") {
+                query$.set("");
+              }
+            }),
+        }),
+        h("span", { class: "count" }, [derived(filtered$, (l) => `${l.length} items`)]),
+      ]),
+      h("ul", { class: "list" }, [
+        each(
+          filtered$,
+          (i) => i.id,
+          (h, item$) =>
+            h(
+              "li",
+              {
+                class: ["row", { selected: derived([item$, selectedId$], (it, id) => it.id === id) }],
+                on: { click: () => selectedId$.set(item$.peek().id) },
+              },
+              derived(item$, (i) => i.title),
+            ),
+        ),
+      ]),
+      when(selected$, (_, item$) => DetailPreview(item$)),
     ]),
-    h("ul", { class: "list" }, [
-      each(
-        filtered$,
-        (i) => i.id,
-        (h, item$) =>
-          h(
-            "li",
-            {
-              class: ["row", { selected: derived([item$, selectedId$], (it, id) => it.id === id) }],
-              on: { click: () => selectedId$.set(item$.peek().id) },
-            },
-            derived(item$, (i) => i.title),
-          ),
-      ),
-    ]),
-    when(selected$, (_, item$) => DetailPreview(item$)),
-  ]);
-
-  s.use(
-    listen(search, "keydown", (e) => {
-      if (e.key === "Escape") {
-        query$.set("");
-      }
-    }),
   );
-
-  return { el: root, dispose: s.dispose };
 }
 
-describe("integration: Explorer with dom(s) + self-owning child Views + zero leaks", () => {
+describe("integration: Explorer with view() + self-owning child Views + zero leaks", () => {
   it("composes real HTMLElement trees, keyed lists, and self-owning child Views with zero leaks", () => {
     const report = trackLeaks(() => {
       const host = document.createElement("div");
