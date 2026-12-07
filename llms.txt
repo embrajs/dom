@@ -7,24 +7,24 @@ For exact TypeScript signatures and JSDoc, read `node_modules/@embra/dom/dist/in
 ## 1. Mental Model, Components & Mounting (`view` / `createH` / `mount`)
 
 - **`view((h) => el, options?)` (default)**: builds a self-owning `View` (`{ el, dispose }`) backed by an internal `@embra/disposable` `Scope` (`h.scope`; optional `ScopeOptions` like `{ name: "Counter" }` for leak reports). Keep **all** component setup inside `view((h) => { ... })` (`const Comp = (props) => view((h) => { ... })`)—do not put setup logic before `view(...)`, so every signal, child `View`, and resource stays inside one scope and `try/catch` cleanup boundary.
+- **`Writable<T>` + `withSetter()` (decoupled state contracts)**: controlled components declare only the `Readable<T>` / `Writable<T>` they care about (prefer a single `Writable<T>` over `value` + `onChange` pairs). Callers adapt their own state—converting units, projecting object fields, or clamping/validating writes—at the boundary via `withSetter(derived(...), ...)` with no duplicate state or sync effects.
 - **`createH(this.#s)` (imperative `class` widgets)**: use when a widget must expose instance methods/getters alongside `View` (e.g. uncontrolled inputs exposing `.value` / `.reset()`, editors, split panes, canvas stages). The `class` owns `readonly #s = scope()`, exposes `readonly dispose = this.#s.dispose`, and creates a local `const h = createH(this.#s)` to build its DOM. Never pass a parent component's `Scope` into a child component—compose child `View`s instead.
 - **Automatic child `View` adoption**: `h(...)`, `view`/`when`/`match`/`each`, and `mount(host, view)` adopt and dispose child `View`s automatically (do not double-register a child `View` with both `h.scope.use(child)` and `h("div", [child])`).
 - **`mount(host, target)` (decoupled mounting)**: inserts a `View`, raw `Node`, or falsy target into an `Element` / `DocumentFragment` / `Comment` anchor and returns the single idempotent `unmount` (`ManagedDisposer`, supports `using`, React `useEffect(() => mount(ref.current!, App()), [])`, and auto-detaches from parent scopes on early unmount). Never register `mount(host, root)` back onto the same scope that created `root`; only register `mount(host, childView)` on a parent scope when mounting an independent child `View` (e.g. a portal `h.scope.use(mount(document.body, Dialog()))`).
 
 ```ts
 import { scope } from "@embra/disposable";
-import { derived, writable } from "@embra/reactivity";
+import { derived, type Writable, withSetter, writable } from "@embra/reactivity";
 import { createH, mount, type View, view } from "@embra/dom";
 
-// ✅ Default: function component with all setup inside view((h) => { ... })
-const Counter = () =>
+// ✅ Default: controlled component declares only the Writable<number> (0..100) it cares about
+const PercentSlider = (percent$: Writable<number>) =>
   view((h) => {
-    const count$ = writable(0);
-    const disabled$ = derived(count$, (n) => n >= 10);
+    const input$ = withSetter(derived(percent$, String), (v: string) => percent$.set(Number(v)));
 
-    return h("div", { class: "counter" }, [
-      h("span", ["Count: ", count$]),
-      h("button", { disabled: disabled$, on: { click: () => count$.update((n) => n + 1) } }, "+1"),
+    return h("label", { class: "percent-slider" }, [
+      h("input", { type: "range", min: "0", max: "100", value: input$ }),
+      h("span", [derived(percent$, (p) => `${p}%`)]),
     ]);
   });
 
@@ -51,7 +51,25 @@ class SearchBox implements View<HTMLDivElement> {
   }
 }
 
-const unmount = mount(document.body, Counter());
+// ✅ Caller keeps opacity$ (0..1) and bridges unit + clamp via withSetter
+const App = () =>
+  view((h) => {
+    const opacity$ = writable(0.8);
+    const percent$ = withSetter(
+      derived(opacity$, (o) => Math.round(o * 100)),
+      (p: number) => opacity$.set(Math.min(1, Math.max(0, p / 100))),
+    );
+    const search = new SearchBox();
+
+    return h("main", [
+      search,
+      h("button", { on: { click: () => search.reset() } }, "Clear"),
+      PercentSlider(percent$),
+      h("div", { class: "preview", style: { opacity: derived(opacity$, String) } }, "Preview"),
+    ]);
+  });
+
+const unmount = mount(document.body, App());
 unmount();
 ```
 
