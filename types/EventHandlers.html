@@ -60,45 +60,62 @@
           <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
             <li><a href="" aria-current="page">EventHandlers</a></li>
           </ul>
-          <h1>Type Alias EventHandlers</h1>
+          <h1>Type Alias EventHandlers&lt;M&gt;</h1>
         </div>
         <div class="tsd-signature">
           <span class="tsd-kind-type-alias">EventHandlers</span><span class="tsd-signature-symbol">:</span>
-          <span class="tsd-signature-symbol">{</span><br>    <span class="tsd-signature-symbol">[</span
-          ><span class="tsd-kind-type-parameter">K</span> <span class="tsd-signature-keyword">in</span>
-          <span class="tsd-signature-keyword">keyof</span> <span class="tsd-signature-type">HTMLElementEventMap</span
-          ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">?:</span>
-          <span class="tsd-signature-symbol">(</span><br>        <span class="tsd-kind-parameter">event</span
-          ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElementEventMap</span
-          ><span class="tsd-signature-symbol">[</span><span class="tsd-signature-type tsd-kind-type-parameter">K</span
-          ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">,</span><br>    <span
-            class="tsd-signature-symbol"
-            >)</span
-          > <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><br>
-          <span class="tsd-signature-symbol">}</span> <span class="tsd-signature-symbol">&amp;</span>
           <span class="tsd-signature-symbol">{</span> <span class="tsd-signature-symbol">[</span
+          ><span class="tsd-kind-type-parameter">K</span> <span class="tsd-signature-keyword">in</span>
+          <span class="tsd-signature-keyword">keyof</span>
+          <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a><span class="tsd-signature-symbol"
+            >]</span
+          ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span
+          ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
+          <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a><span class="tsd-signature-symbol"
+            >[</span
+          ><span class="tsd-signature-type tsd-kind-type-parameter">K</span><span class="tsd-signature-symbol">]</span
+          ><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span>
+          <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">}</span>
+          <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{</span><br>    <span
+            class="tsd-signature-symbol"
+            >[</span
           ><span class="tsd-kind-index-signature">event</span><span class="tsd-signature-symbol">:</span>
           <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">]:</span> (<span
             class="tsd-signature-symbol"
             >(</span
           ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
           <span class="tsd-signature-type">Event</span><span class="tsd-signature-symbol">)</span>
-          <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span>)<br>
-          <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span>
-          <span class="tsd-signature-symbol">}</span>
+          <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span>)
+          <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span
+          ><span class="tsd-signature-symbol">;</span><br><span class="tsd-signature-symbol">}</span>
         </div>
         <div class="tsd-comment tsd-typography">
           <p>
-            Typed DOM event listener map keyed by standard <code>HTMLElementEventMap</code> event names or custom event
-            names.
+            Typed DOM event listener map keyed by standard event map names (<code>HTMLElementEventMap</code> by default,
+            or <code>SVGElementEventMap</code> for
+            <a href="SvgBindSpec.html" class="tsd-kind-type-alias">SvgBindSpec</a>) or custom event names.
           </p>
         </div>
+        <section class="tsd-panel">
+          <h4>Type Parameters</h4>
+          <ul class="tsd-type-parameter-list">
+            <li>
+              <span id="m"
+                ><span class="tsd-kind-type-parameter">M</span> =
+                <span class="tsd-signature-type">HTMLElementEventMap</span></span
+              >
+              <div class="tsd-comment tsd-typography">
+                <p>Event map interface (defaults to <code>HTMLElementEventMap</code>).</p>
+              </div>
+            </li>
+          </ul>
+        </section>
         <aside class="tsd-sources">
           <ul>
             <li>
               Defined in
-              <a href="https://github.com/embrajs/dom/blob/89f2236096fd0e60d7d89ab7109a626dad19abec/src/types.ts#L92"
-                >types.ts:92</a
+              <a href="https://github.com/embrajs/dom/blob/de60b538cbca95e03403d73b0d30c7b68eb2de0b/src/types.ts#L133"
+                >types.ts:133</a
               >
             </li>
           </ul>

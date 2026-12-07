@@ -65,21 +65,24 @@
         <div class="tsd-signature">
           <span class="tsd-kind-type-alias">TagName</span><span class="tsd-signature-symbol">:</span>
           <span class="tsd-signature-keyword">keyof</span> <span class="tsd-signature-type">HTMLElementTagNameMap</span>
-          <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">string</span>
-          <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{}</span>
+          <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">`</span
+          ><span class="tsd-signature-symbol">${</span><span class="tsd-signature-type">string</span
+          ><span class="tsd-signature-symbol">}</span><span class="tsd-signature-type">-</span
+          ><span class="tsd-signature-symbol">${</span><span class="tsd-signature-type">string</span
+          ><span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">`</span>
         </div>
         <div class="tsd-comment tsd-typography">
           <p>
-            Valid tag name accepted by <code>h(...)</code>: any standard HTML tag with full autocomplete, or a custom
-            element tag.
+            Valid tag name accepted by <code>h(...)</code>: any standard HTML tag with full autocomplete, or a valid
+            hyphenated custom element tag (per WHATWG spec, preventing accidental HTML-namespace SVG tags).
           </p>
         </div>
         <aside class="tsd-sources">
           <ul>
             <li>
               Defined in
-              <a href="https://github.com/embrajs/dom/blob/89f2236096fd0e60d7d89ab7109a626dad19abec/src/types.ts#L223"
-                >types.ts:223</a
+              <a href="https://github.com/embrajs/dom/blob/de60b538cbca95e03403d73b0d30c7b68eb2de0b/src/types.ts#L296"
+                >types.ts:296</a
               >
             </li>
           </ul>

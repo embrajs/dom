@@ -158,9 +158,9 @@
               ><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a
             >
           </h2>
-          <h3 id="elements-bindings-events---" class="tsd-anchor-link">
-            Elements, Bindings &amp; Events (<code>view</code> / <code>listen</code>)<a
-              href="#elements-bindings-events---"
+          <h3 id="elements-svg-bindings-events-----" class="tsd-anchor-link">
+            Elements, SVG, Bindings &amp; Events (<code>view</code> / <code>svg</code> / <code>listen</code>)<a
+              href="#elements-svg-bindings-events-----"
               aria-label="Permalink"
               class="tsd-anchor-icon"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a
@@ -176,9 +176,14 @@
           </p>
           <p>
             <code>h(tag, spec?, children?)</code> accepts any standard HTML tag (with full
-            <code>HTMLElementTagNameMap</code> autocomplete and return type inference) or custom element tag, and
-            returns the native element directly. Every binding accepts a static value or a reactive
-            <code>Readable</code>:
+            <code>HTMLElementTagNameMap</code> autocomplete and return type inference) or hyphenated custom element tag,
+            and returns the native element directly. For SVG elements, call the stateless
+            <code>svg(h, tag, spec?, children?)</code> helper—it creates native <code>SVGElement</code>s in the SVG
+            namespace bound to <code>h.scope</code> with zero extra closures, handles <code>class</code> via
+            <code>setAttribute(&quot;class&quot;, ...)</code>, and binds top-level SVG attributes (<code>viewBox</code>,
+            <code>d</code>, <code>cx</code>, <code>cy</code>, <code>r</code>, <code>fill</code>,
+            <code>&quot;stroke-width&quot;</code>, etc.) directly via <code>setAttribute</code> /
+            <code>removeAttribute</code>. Every binding accepts a static value or a reactive <code>Readable</code>:
           </p>
           <ul>
             <li>
@@ -223,6 +228,16 @@
               Return it from <code>ref</code> to co-locate element-scoped listeners inside the DOM tree (automatically
               bound to the active branch scope inside <code>when</code> / <code>match</code> / <code>each</code>), or
               pass it to <code>h.scope.use(...)</code> for cross-element or non-DOM listeners.
+            </li>
+            <li>
+              <strong
+                >Native DOM tracking helpers (<code>trackFocus</code> / <code>trackSize</code> /
+                <code>trackPointerDrag</code> / <code>trackDragOver</code>)</strong
+              >: zero-CSS, tree-shakeable companions to <code>listen</code> that compose straight into
+              <code>ref</code> and <code>h.scope.use(...)</code>—handling subtree focus (Shadow DOM &amp; flicker-free),
+              shared per-<code>box</code> <code>ResizeObserver</code>, element-scoped pointer-capture drag tracking (<code
+                >onStart</code
+              >/<code>onMove</code>/<code>onEnd</code>), and nested-child HTML5 drag-and-drop depth counting.
             </li>
           </ul>
           <pre
@@ -337,9 +352,12 @@
               in development builds (pruned in production).
             </li>
             <li>
-              <strong>Deterministic tests &amp; fail-fast dev checks</strong>: Duplicate keys in <code>each</code> and
-              outer-<code>h</code> reactive leaks throw in development (pruned in production). Combine
-              <code>@embra/reactivity</code>'s <code>flush()</code> with <code>@embra/disposable/debug</code>'s
+              <strong>Deterministic tests &amp; fail-fast dev checks</strong>: Duplicate keys in <code>each</code>,
+              outer-<code>h</code> reactive leaks across branches, and post-setup calls to <code>h(...)</code>,
+              <code>svg(h, ...)</code>, or <code>h.scope.use()</code> / <code>useAll()</code> /
+              <code>adopt()</code> after a <code>view</code> / <code>when</code> / <code>match</code> /
+              <code>each</code> callback has returned all throw immediately in development (pruned in production).
+              Combine <code>@embra/reactivity</code>'s <code>flush()</code> with <code>@embra/disposable/debug</code>'s
               <code>trackLeaks()</code> for synchronous DOM and zero-leak assertions.
             </li>
           </ul>
@@ -419,8 +437,8 @@
                 <li>
                   <ul>
                     <li>
-                      <a href="#elements-bindings-events---"
-                        ><span>Elements, <wbr>Bindings &amp; <wbr>Events ( / )</span></a
+                      <a href="#elements-svg-bindings-events-----"
+                        ><span>Elements, <wbr>SVG, <wbr>Bindings &amp; <wbr>Events ( / / )</span></a
                       >
                     </li>
                     <li>

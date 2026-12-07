@@ -1,4 +1,4 @@
-<svg width="400" height="200" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="descId">
+<svg width="400" height="280" viewBox="0 0 400 280" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="descId">
   <title id="titleId"></title>
   <desc id="descId"></desc>
   <style>
@@ -81,7 +81,7 @@
     }
   </style>
 
-  <rect x="0.5" y="0.5" rx="4.5" height="198" stroke="#e4e2e2" width="398" fill="#282a36" stroke-opacity="1" />
+  <rect x="0.5" y="0.5" rx="4.5" height="278" stroke="#e4e2e2" width="398" fill="#282a36" stroke-opacity="1" />
 
   <g transform="translate(25, 30)">
     <g transform="translate(0, 0)">
@@ -127,6 +127,34 @@
       <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
       <svg width="11.50214592274678%">
         <rect height="8" fill="#fb4a1b" rx="5" ry="5" x="0" y="0" class="progress" style="animation-delay: 700ms" />
+      </svg>
+    </svg>
+  </g>
+</g>
+
+<g transform="translate(0, 120)">
+  <g class="stagger" style="animation-delay: 550ms">
+    <text x="2" y="15" class="text">{ trackFocus, trackSize, trackPointerDrag, trackDragOver }</text>
+    <text x="315" y="34" class="text">1.08 kB</text>
+
+    <svg width="300" x="0" y="25">
+      <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
+      <svg width="92.87553648068669%">
+        <rect height="8" fill="#fb4a1b" rx="5" ry="5" x="0" y="0" class="progress" style="animation-delay: 850ms" />
+      </svg>
+    </svg>
+  </g>
+</g>
+
+<g transform="translate(0, 160)">
+  <g class="stagger" style="animation-delay: 700ms">
+    <text x="2" y="15" class="text">{ svg }</text>
+    <text x="315" y="34" class="text">416 B</text>
+
+    <svg width="300" x="0" y="25">
+      <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
+      <svg width="35.708154506437765%">
+        <rect height="8" fill="#fb4a1b" rx="5" ry="5" x="0" y="0" class="progress" style="animation-delay: 1000ms" />
       </svg>
     </svg>
   </g>
