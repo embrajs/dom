@@ -7,6 +7,7 @@
   "excludeInternal": true,
   "excludePrivate": true,
   "excludeProtected": true,
+  "favicon": "./assets/logo.svg",
   "externalSymbolLinkMappings": {
     "@embra/reactivity": {
       "*": "https://embrajs.github.io/reactivity/"

@@ -1,4 +1,10 @@
+<div align="center">
+
+<img width="128" src="https://raw.githubusercontent.com/embrajs/dom/main/assets/logo.svg" alt="@embra/dom">
+
 # @embra/dom
+
+Fine-grained reactive DOM primitives built on `@embra/reactivity` and `@embra/disposable`, designed for lightweight tools, complex interactive widgets, and AI agents.
 
 [![Docs](https://img.shields.io/badge/Docs-read-%23fdf9f5)](https://embrajs.github.io/dom)
 [![Build Status](https://github.com/embrajs/dom/actions/workflows/build.yml/badge.svg)](https://github.com/embrajs/dom/actions/workflows/build.yml)
@@ -6,7 +12,7 @@
 [![Coverage Status](https://embrajs.github.io/dom/coverage-badges/@embra/dom.svg)](https://embrajs.github.io/dom/coverage/)
 [![minified-size](https://deno.bundlejs.com/badge?q=@embra/dom&treeshake=[*])](https://deno.bundlejs.com/?q=@embra/dom&treeshake=[*])
 
-Fine-grained reactive DOM primitives built on `@embra/reactivity` and `@embra/disposable`, designed for lightweight tools, complex interactive widgets, and AI agents.
+</div>
 
 ## Features
 
