@@ -41,5 +41,10 @@ export default defineConfig({
       code: "export { listen, isView } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
+    {
+      title: "{ trackFocus, trackSize, trackPointerDrag, trackDragOver }",
+      code: "export { trackFocus, trackSize, trackPointerDrag, trackDragOver } from './src'",
+      externals: ["@embra/disposable", "@embra/reactivity"],
+    },
   ],
 });

@@ -2,5 +2,10 @@
   "item_": "_i",
   "index_": "_x",
   "nodes_": "_n",
-  "gen_": "_g"
+  "gen_": "_g",
+  "cbs_": "_b",
+  "last_": "_l",
+  "obs_": "_o",
+  "map_": "_m",
+  "count_": "_c"
 }

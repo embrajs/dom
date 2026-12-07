@@ -1,7 +1,7 @@
 ---
 
 name: embra-dom
-description: Build reactive browser DOM interfaces on @embra/reactivity and @embra/disposable using view, createH, h, svg, when, match, each, listen, and mount.
+description: Build reactive browser DOM interfaces on @embra/reactivity and @embra/disposable using view, createH, h, svg, when, match, each, listen, trackFocus, trackSize, trackPointerDrag, trackDragOver, and mount.
 ---
 
 # @embra/dom
@@ -92,6 +92,11 @@ Every binding option accepts a static value or a `Readable<T>` (never a `() => T
 - `on`: standard DOM event listeners cleaned up on disposal.
 - `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned cleanup(s) register on `h.scope` automatically. Prefer `ref` for element-scoped setup (`listen(...)`, `ResizeObserver`, canvas, third-party widgets) so the DOM tree stays intact and branch cleanups stay bound to `h.scope`.
 - `listen(target, type, fn, opts?)`: standalone helper returning a `Disposer` for `window`, `document`, or optioned element listeners (`passive`, `capture`, `once`). Return directly from `ref` for element-scoped listeners, or register via `h.scope.use(listen(...))` (or a standalone `scope()`) for cross-element or non-DOM listeners.
+- **Native DOM tracking helpers (tree-shakeable `listen` siblings)**:
+  - `trackFocus(el, onChange)`: tracks subtree focus (including Shadow DOM) without child-to-child or same-turn blur/focus flickers; returns `Disposer`.
+  - `trackSize(el, onResize, opts?)`: observes element size via a shared `ResizeObserver` bucketed per `box` option, forwarding native `ResizeObserverEntry` with zero wrapper allocations; returns idempotent `Disposer`.
+  - `trackPointerDrag(el, { onStart?, onMove, onEnd? })`: element-scoped pointer drag tracking from `pointerdown` (`onStart` returns `false` to reject; `setPointerCapture` with `window` fallback, `pointerId` & `buttons` checks, auto-ends on `pointerup`/`pointercancel`/`lostpointercapture`); returns a single `Disposer` for `ref` without mutating outer scopes.
+  - `trackDragOver(target, { onEnter?, onOver?, onLeave?, onDrop? })`: tracks nested-safe HTML5 DnD boundaries (`0 -> 1` enter, `1 -> 0` leave, resets on `drop`/`dragend`; auto-calls `preventDefault` on `dragover` when `onDrop` is set without `onOver`); returns `Disposer`.
 
 ```ts
 import { derived, withSetter, writable } from "@embra/reactivity";

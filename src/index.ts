@@ -3,6 +3,7 @@ export { createH, view } from "./dom";
 export { listen } from "./listen";
 export { mount } from "./mount";
 export { svg } from "./svg";
+export { trackDragOver, trackFocus, trackPointerDrag, trackSize } from "./track";
 export type {
   AttrInput,
   AttrValue,
@@ -12,13 +13,16 @@ export type {
   Children,
   ClassInput,
   ClassValue,
+  DragOverHandlers,
   ElementOf,
   EventHandlers,
   H,
   MaybeReadable,
   MountHost,
   MountTarget,
+  PointerDragHandlers,
   Present,
+  ResizeCallback,
   StyleInput,
   StyleValue,
   SvgBindSpec,

@@ -87,6 +87,43 @@ export type AttrInput =
 type AnyEventHandler = { bivarianceHack(event: Event): void }["bivarianceHack"];
 
 /**
+ * Callback invoked by {@link trackSize} with each native `ResizeObserverEntry`.
+ *
+ * @category Types
+ */
+export type ResizeCallback = (entry: ResizeObserverEntry) => void;
+
+/**
+ * Handlers passed to {@link trackPointerDrag} for element-scoped pointer drag tracking.
+ *
+ * @category Types
+ */
+export interface PointerDragHandlers {
+  /** Invoked on `pointerdown`; return `false` to ignore the pointer and skip starting a drag. */
+  readonly onStart?: (event: PointerEvent) => boolean | undefined;
+  /** Invoked on each matching `pointermove` event while pointer buttons remain unchanged. */
+  readonly onMove: (event: PointerEvent) => void;
+  /** Invoked once when an active drag ends via `pointerup`, `pointercancel`, `lostpointercapture`, or button-state change. */
+  readonly onEnd?: (event: PointerEvent) => void;
+}
+
+/**
+ * Handlers passed to {@link trackDragOver} for nested-safe HTML5 drag-and-drop boundary tracking.
+ *
+ * @category Types
+ */
+export interface DragOverHandlers {
+  /** Invoked once when a drag enters the target boundary (`depth: 0 -> 1`). */
+  readonly onEnter?: (event: DragEvent) => void;
+  /** Invoked on `dragover`; call `event.preventDefault()` here to accept drops conditionally. */
+  readonly onOver?: (event: DragEvent) => void;
+  /** Invoked once when a drag leaves the target boundary (`depth: 1 -> 0`). */
+  readonly onLeave?: (event: DragEvent) => void;
+  /** Invoked on `drop` after resetting drag depth. If `onOver` is omitted, `dragover` prevents default automatically. */
+  readonly onDrop?: (event: DragEvent) => void;
+}
+
+/**
  * Typed DOM event listener map keyed by standard event map names (`HTMLElementEventMap` by default,
  * or `SVGElementEventMap` for {@link SvgBindSpec}) or custom event names.
  *

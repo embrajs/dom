@@ -76,6 +76,7 @@ unmount();
 - `on`: standard DOM event listeners cleaned up automatically on disposal.
 - `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned cleanup(s) register on `h.scope` automatically.
 - `listen(target, type, fn, opts?)`: standalone event helper returning a `Disposer` for `window`, `document`, or listeners needing `AddEventListenerOptions` (`passive`, `capture`, `once`). Return it from `ref` to co-locate element-scoped listeners inside the DOM tree (automatically bound to the active branch scope inside `when` / `match` / `each`), or pass it to `h.scope.use(...)` for cross-element or non-DOM listeners.
+- **Native DOM tracking helpers (`trackFocus` / `trackSize` / `trackPointerDrag` / `trackDragOver`)**: zero-CSS, tree-shakeable companions to `listen` that compose straight into `ref` and `h.scope.use(...)`—handling subtree focus (Shadow DOM & flicker-free), shared per-`box` `ResizeObserver`, element-scoped pointer-capture drag tracking (`onStart`/`onMove`/`onEnd`), and nested-child HTML5 drag-and-drop depth counting.
 
 ```ts
 import { derived, withSetter, writable } from "@embra/reactivity";

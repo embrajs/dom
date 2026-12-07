@@ -1,0 +1,398 @@
+import type { Disposer } from "@embra/disposable";
+import { listen } from "./listen";
+import type { DragOverHandlers, PointerDragHandlers, ResizeCallback } from "./types";
+
+interface ResizeRecord {
+  cbs_: ResizeCallback[];
+  last_: ResizeObserverEntry | undefined;
+}
+
+interface ResizeBucket {
+  obs_: ResizeObserver;
+  map_: WeakMap<Element, ResizeRecord>;
+  count_: number;
+}
+
+let resizeBuckets: Record<string, ResizeBucket> | undefined;
+
+function containsNode(root: Element, node: Node | null): boolean {
+  let cur: Node | null = node;
+  while (cur) {
+    if (cur === root) {
+      return true;
+    }
+    cur =
+      cur.parentNode ?? (cur.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ ? ((cur as ShadowRoot).host ?? null) : null);
+  }
+  return false;
+}
+
+function getDeepActiveElement(doc: Document): Element | null {
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
+}
+
+/**
+ * Tracks whether keyboard/DOM focus resides anywhere inside `el` (including Shadow DOM descendants)
+ * without emitting spurious blur/focus flickers when focus moves between child elements or recovers
+ * within the same microtask turn.
+ *
+ * Returns a `Disposer` composable directly with `ref: (el) => trackFocus(el, ...)` or `h.scope.use(...)`.
+ *
+ * @param el - Root element whose subtree focus state is tracked.
+ * @param onChange - Invoked whenever subtree focus transitions between `false` and `true`.
+ * @returns A `Disposer` function that removes the registered focus listeners.
+ *
+ * @example
+ * ```ts
+ * import { writable } from "@embra/reactivity";
+ * import { trackFocus, view } from "@embra/dom";
+ *
+ * const FieldGroup = () =>
+ *   view((h) => {
+ *     const focused$ = writable(false);
+ *     return h("div", {
+ *       class: { focused: focused$ },
+ *       ref: (el) => trackFocus(el, (f) => focused$.set(f)),
+ *     }, [h("input"), h("button", "Clear")]);
+ *   });
+ * ```
+ *
+ * @category Bindings & Events
+ */
+export function trackFocus(el: Element, onChange: (focused: boolean) => void): Disposer {
+  let focused = containsNode(el, getDeepActiveElement(el.ownerDocument));
+  let pendingBlur = false;
+  let disposed = false;
+
+  const stopIn = listen(el, "focusin", () => {
+    pendingBlur = false;
+    if (!focused) {
+      focused = true;
+      onChange(true);
+    }
+  });
+
+  const stopOut = listen(el, "focusout", (e) => {
+    if (!focused) {
+      return;
+    }
+    const next = (e as FocusEvent).relatedTarget as Node | null;
+    if (next) {
+      if (!containsNode(el, next)) {
+        focused = false;
+        onChange(false);
+      }
+      return;
+    }
+    if (!pendingBlur) {
+      pendingBlur = true;
+      queueMicrotask(() => {
+        if (disposed || !pendingBlur) {
+          return;
+        }
+        pendingBlur = false;
+        if (!containsNode(el, getDeepActiveElement(el.ownerDocument))) {
+          focused = false;
+          onChange(false);
+        }
+      });
+    }
+  });
+
+  return () => {
+    disposed = true;
+    stopIn();
+    stopOut();
+  };
+}
+
+/**
+ * Observes size changes on `el` via a shared `ResizeObserver` bucketed per `box` option,
+ * forwarding native `ResizeObserverEntry` objects with zero wrapper allocations.
+ *
+ * Automatically disconnects and releases the shared observer once the last element in a bucket
+ * is unobserved, and delivers the latest cached entry asynchronously when multiple callbacks
+ * observe the same `(el, box)` pair.
+ *
+ * @param el - Target element to observe.
+ * @param onResize - Callback receiving the native `ResizeObserverEntry`.
+ * @param options - Optional standard `ResizeObserverOptions` (e.g. `{ box: "border-box" }`).
+ * @returns An idempotent `Disposer` function that stops observing `el`.
+ *
+ * @example
+ * ```ts
+ * import { writable } from "@embra/reactivity";
+ * import { trackSize, view } from "@embra/dom";
+ *
+ * const Panel = () =>
+ *   view((h) => {
+ *     const width$ = writable(0);
+ *     return h("div", {
+ *       ref: (el) => trackSize(el, (entry) => width$.set(entry.contentRect.width)),
+ *     });
+ *   });
+ * ```
+ *
+ * @category Bindings & Events
+ */
+export function trackSize(el: Element, onResize: ResizeCallback, options?: ResizeObserverOptions): Disposer {
+  const box = options?.box ?? "content-box";
+  const buckets = (resizeBuckets ??= Object.create(null) as Record<string, ResizeBucket>);
+  let bucket = buckets[box];
+  if (!bucket) {
+    const map_ = new WeakMap<Element, ResizeRecord>();
+    const obs_ = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const rec = map_.get(entry.target);
+        if (!rec) {
+          continue;
+        }
+        rec.last_ = entry;
+        const cbs = rec.cbs_;
+        if (cbs.length === 1) {
+          cbs[0](entry);
+        } else {
+          for (const cb of [...cbs]) {
+            cb(entry);
+          }
+        }
+      }
+    });
+    bucket = { obs_, map_, count_: 0 };
+    buckets[box] = bucket;
+  }
+
+  let rec = bucket.map_.get(el);
+  if (!rec) {
+    rec = { cbs_: [onResize], last_: undefined };
+    bucket.map_.set(el, rec);
+    bucket.count_++;
+    bucket.obs_.observe(el, options);
+  } else {
+    rec.cbs_.push(onResize);
+    const cached = rec.last_;
+    if (cached) {
+      queueMicrotask(() => {
+        if (active) {
+          onResize(cached);
+        }
+      });
+    }
+  }
+
+  let active = true;
+  return () => {
+    if (!active) {
+      return;
+    }
+    active = false;
+    const cbs = rec.cbs_;
+    cbs.splice(cbs.indexOf(onResize), 1);
+    if (cbs.length === 0) {
+      bucket.map_.delete(el);
+      bucket.obs_.unobserve(el);
+      if (--bucket.count_ === 0) {
+        bucket.obs_.disconnect();
+        delete buckets[box];
+      }
+    }
+  };
+}
+
+/**
+ * Tracks pointer drag interactions on `target` starting from `pointerdown`, returning a single
+ * element-scoped `Disposer` composable directly with `ref: (el) => trackPointerDrag(el, ...)`.
+ *
+ * On each `pointerdown`, `handlers.onStart` (if provided) runs first; returning `false` ignores
+ * the pointer without disturbing any active drag. Otherwise, it captures the pointer via
+ * `target.setPointerCapture(pointerId)` (falling back to `window` if capture throws), forwards
+ * matching `pointermove` events to `handlers.onMove`, and automatically ends the drag on
+ * `pointerup`, `pointercancel`, `lostpointercapture`, or `event.buttons` mismatch (firing
+ * `handlers.onEnd`). Disposing the returned cleanup stops both `pointerdown` and any active drag
+ * cleanly without invoking `onEnd` and without mutating outer component scopes.
+ *
+ * @param target - Element acting as the drag handle or surface.
+ * @param handlers - `onMove` plus optional `onStart` (return `false` to reject) and `onEnd` callbacks.
+ * @returns A `Disposer` function that removes the drag listeners and cancels any in-flight capture.
+ *
+ * @example
+ * ```ts
+ * import { trackPointerDrag, view } from "@embra/dom";
+ *
+ * const Sash = () =>
+ *   view((h) =>
+ *     h("div", {
+ *       class: "sash",
+ *       ref: (el) =>
+ *         trackPointerDrag(el, {
+ *           onStart: (e) => {
+ *             if (e.button !== 0) return false;
+ *             e.preventDefault();
+ *           },
+ *           onMove: (e) => console.log(e.clientX),
+ *         }),
+ *     }),
+ *   );
+ * ```
+ *
+ * @category Bindings & Events
+ */
+export function trackPointerDrag(target: Element, handlers: PointerDragHandlers): Disposer {
+  let stopDrag: Disposer | null = null;
+  let disposed = false;
+
+  const stopDown = listen(target, "pointerdown", (rawDown) => {
+    const down = rawDown as PointerEvent;
+    if (handlers.onStart?.(down) === false || disposed) {
+      return;
+    }
+
+    stopDrag?.();
+
+    const { pointerId, buttons: initialButtons } = down;
+    let captured = false;
+    let source: EventTarget = target;
+
+    try {
+      target.setPointerCapture(pointerId);
+      captured = true;
+    } catch {
+      source = target.ownerDocument.defaultView ?? window;
+    }
+
+    const cleanup = () => {
+      stopDrag = null;
+      stopMove();
+      stopUp();
+      stopCancel();
+      stopLost?.();
+      if (captured) {
+        try {
+          target.releasePointerCapture(pointerId);
+        } catch {
+          // Ignore if pointer capture was already released by the browser.
+        }
+      }
+    };
+
+    const finish = (e: PointerEvent) => {
+      cleanup();
+      handlers.onEnd?.(e);
+    };
+
+    const stopMove = listen(source, "pointermove", (raw) => {
+      const e = raw as PointerEvent;
+      if (e.pointerId !== pointerId) {
+        return;
+      }
+      if (e.buttons !== initialButtons) {
+        finish(e);
+        return;
+      }
+      handlers.onMove(e);
+    });
+
+    const onEndEvent = (raw: Event) => {
+      const e = raw as PointerEvent;
+      if (e.pointerId === pointerId) {
+        finish(e);
+      }
+    };
+
+    const stopUp = listen(source, "pointerup", onEndEvent);
+    const stopCancel = listen(source, "pointercancel", onEndEvent);
+    const stopLost = captured ? listen(target, "lostpointercapture", onEndEvent) : null;
+
+    stopDrag = cleanup;
+  });
+
+  return () => {
+    disposed = true;
+    stopDown();
+    stopDrag?.();
+  };
+}
+
+/**
+ * Tracks HTML5 drag-and-drop boundary transitions on `target` with nested-child enter/leave depth
+ * counting, firing `onEnter` only on `0 -> 1` entry and `onLeave` only on `1 -> 0` exit.
+ *
+ * If `onDrop` is provided without `onOver`, `dragover` calls `e.preventDefault()` automatically
+ * so drops are accepted; pass `onOver` to conditionally accept or reject drops yourself.
+ *
+ * @param target - Drop zone element or `EventTarget`.
+ * @param handlers - Optional `onEnter`, `onOver`, `onLeave`, and `onDrop` callbacks.
+ * @returns A `Disposer` function that removes all registered drag listeners.
+ *
+ * @example
+ * ```ts
+ * import { writable } from "@embra/reactivity";
+ * import { trackDragOver, view } from "@embra/dom";
+ *
+ * const DropZone = () =>
+ *   view((h) => {
+ *     const over$ = writable(false);
+ *     return h("div", {
+ *       class: { "drag-over": over$ },
+ *       ref: (el) =>
+ *         trackDragOver(el, {
+ *           onEnter: () => over$.set(true),
+ *           onLeave: () => over$.set(false),
+ *           onDrop: (e) => {
+ *             e.preventDefault();
+ *             over$.set(false);
+ *           },
+ *         }),
+ *     });
+ *   });
+ * ```
+ *
+ * @category Bindings & Events
+ */
+export function trackDragOver(target: EventTarget, handlers: DragOverHandlers): Disposer {
+  let depth = 0;
+
+  const stopEnter = listen(target, "dragenter", (e) => {
+    if (++depth === 1) {
+      handlers.onEnter?.(e as DragEvent);
+    }
+  });
+
+  const stopOver =
+    handlers.onOver || handlers.onDrop
+      ? listen(target, "dragover", (e) => {
+          if (handlers.onOver) {
+            handlers.onOver(e as DragEvent);
+          } else {
+            e.preventDefault();
+          }
+        })
+      : null;
+
+  const stopLeave = listen(target, "dragleave", (e) => {
+    if (depth > 0 && --depth === 0) {
+      handlers.onLeave?.(e as DragEvent);
+    }
+  });
+
+  const stopDrop = listen(target, "drop", (e) => {
+    depth = 0;
+    handlers.onDrop?.(e as DragEvent);
+  });
+
+  const stopEnd = listen(target, "dragend", () => {
+    depth = 0;
+  });
+
+  return () => {
+    stopEnter();
+    stopOver?.();
+    stopLeave();
+    stopDrop();
+    stopEnd();
+  };
+}
