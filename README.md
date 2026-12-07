@@ -10,7 +10,6 @@ Fine-grained reactive DOM primitives built on `@embra/reactivity` and `@embra/di
 [![Build Status](https://github.com/embrajs/dom/actions/workflows/build.yml/badge.svg)](https://github.com/embrajs/dom/actions/workflows/build.yml)
 [![npm-version](https://img.shields.io/npm/v/@embra/dom.svg)](https://www.npmjs.com/package/@embra/dom)
 [![Coverage Status](https://embrajs.github.io/dom/coverage-badges/@embra/dom.svg)](https://embrajs.github.io/dom/coverage/)
-[![minified-size](https://deno.bundlejs.com/badge?q=@embra/dom&treeshake=[*])](https://deno.bundlejs.com/?q=@embra/dom&treeshake=[*])
 
 </div>
 
@@ -164,31 +163,26 @@ const unmount = mount(document.body, App());
 
 ### Components, Imperative Widgets & Mounting (`view` / `createH` / `mount`)
 
-- **Default — function components (`view`)**: write `const Comp = (props) => view((h) => { ... })` with all component setup inside the `view` callback so state, child views, and cleanups share a single scope and error-cleanup boundary. Covers both controlled components (accepting `Readable`/`Writable` props) and callback-based uncontrolled components (`defaultValue` + `onSubmit`/`onChange`).
+- **Default — function components (`view`)**: write `const Comp = (props) => view((h) => { ... })` with all component setup inside the `view` callback so state, child views, and cleanups share a single scope and error-cleanup boundary.
+- **Decoupled state contracts (`Writable` + `withSetter`)**: controlled components declare only the `Readable<T>` or `Writable<T>` they care about (no `value` + `onChange` prop pairs). Callers keep their own source of truth and adapt units, object fields, or write constraints at the boundary with `withSetter(derived(...), ...)`—zero duplicate state or sync effects.
 - **Imperative widgets (`createH`)**: when a widget needs to expose instance methods/getters alongside its `View` (e.g. an uncontrolled input exposing `.value` / `.reset()`, an editor, a split pane, or a canvas stage), implement `View` as a `class` owning `readonly #s = scope()` and build its DOM with `const h = createH(this.#s)`.
 - **Decoupled mounting (`mount`)**: `mount(host, target)` inserts any `View` or raw `Node` into a container or `Comment` anchor and returns the single idempotent `unmount` (`ManagedDisposer`). Works standalone, with `using`, as parent-owned portals (`h.scope.use(mount(document.body, Dialog()))`), or directly in React `useEffect(() => mount(ref.current!, App()), [])`.
 
 ```ts
 import { scope } from "@embra/disposable";
-import { derived, type Readable, writable } from "@embra/reactivity";
+import { derived, type Writable, withSetter, writable } from "@embra/reactivity";
 import { createH, mount, type View, view } from "@embra/dom";
 
-// Default: function component with view()
-const DetailPanel = (title$: Readable<string>) =>
-  view((h) =>
-    h(
-      "aside",
-      {
-        class: "detail",
-        ref: (el) => {
-          const ro = new ResizeObserver(() => {});
-          ro.observe(el);
-          return () => ro.disconnect();
-        },
-      },
-      [h("h3", title$)],
-    ),
-  );
+// Default: function component declaring only the Writable<number> (0..100) it cares about
+const PercentSlider = (percent$: Writable<number>) =>
+  view((h) => {
+    const input$ = withSetter(derived(percent$, String), (v: string) => percent$.set(Number(v)));
+
+    return h("label", { class: "percent-slider" }, [
+      h("input", { type: "range", min: "0", max: "100", value: input$ }),
+      h("span", [derived(percent$, (p) => `${p}%`)]),
+    ]);
+  });
 
 // Imperative / uncontrolled widget class with createH(this.#s)
 class SearchBox implements View<HTMLDivElement> {
@@ -213,16 +207,21 @@ class SearchBox implements View<HTMLDivElement> {
   }
 }
 
-// Both satisfy View and compose directly into h(...), when(...), or mount(...)
+// Caller keeps its own opacity$ (0..1) and adapts unit + clamp at the boundary via withSetter
 const Workspace = () =>
   view((h) => {
-    const title$ = writable(" Overview ");
+    const opacity$ = writable(0.8);
+    const percent$ = withSetter(
+      derived(opacity$, (o) => Math.round(o * 100)),
+      (p: number) => opacity$.set(Math.min(1, Math.max(0, p / 100))),
+    );
     const search = new SearchBox();
 
     return h("main", [
       search,
       h("button", { on: { click: () => search.reset() } }, "Clear"),
-      DetailPanel(derived(title$, (t) => t.trim())),
+      PercentSlider(percent$),
+      h("div", { class: "preview", style: { opacity: derived(opacity$, String) } }, "Preview"),
     ]);
   });
 
