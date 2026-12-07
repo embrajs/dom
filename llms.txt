@@ -184,4 +184,4 @@ const unmount = mount(document.body, App());
 - **Dev-only guards (pruned in production)**:
   - Duplicate keys in `each(...)` throw immediately.
   - Calling an outer `h` (including via `svg(outerH, ...)`) to register reactive bindings or child views inside a `view` / `when` / `match` / `each` callback throws immediately.
-- **Short-lived overlays inside long-lived components**: use a dedicated `const overlays = h.scope.use(scopeSet())` (or `scopeMap()`) rather than pushing repeatedly created/closed resources directly into a long-lived array `scope()`.
+  - Calling `h(...)`, `svg(h, ...)`, or `h.scope.use()` / `useAll()` / `adopt()` **after** its `view` / `when` / `match` / `each` setup callback has returned (e.g. inside event handlers, timers, `.then()`, or later reactive updates) throws immediately; create a dedicated `scopeOne()` / `scopeSet()` / `scopeMap()` during setup for dynamic post-mount resources (reads like `h.scope.signal` / `h.scope.disposed` remain valid).

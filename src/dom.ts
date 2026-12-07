@@ -51,8 +51,9 @@ export function toClass(v: any, track?: boolean): string | null {
   return out;
 }
 
-// Dev-only tracker preventing outer `h` from leaking bindings into an active child branch callback.
+// Dev-only trackers preventing outer `h` leaks across branches and post-setup registration after view/branch setup returns.
 const dev_scopeIds = new WeakMap<Scope, number>();
+const dev_sealedScopes = new WeakSet<Scope>();
 let dev_nextScopeId = 1;
 let dev_minScopeId = 0;
 
@@ -63,6 +64,27 @@ function dev_getScopeId(s: Scope): number {
     dev_scopeIds.set(s, id);
   }
   return id;
+}
+
+function dev_throwSealed(): never {
+  throw new Error(
+    "Cannot use `h` or register resources on `h.scope` after its `view`/`when`/`match`/`each` setup callback has returned. Manage dynamic resources with `scopeOne()` / `scopeSet()` / `scopeMap()` created during setup, or use `when`/`match`/`each`.",
+  );
+}
+
+/** @internal */
+export function dev_assertNotSealed(s: Scope): void {
+  if (dev_sealedScopes.has(s)) {
+    dev_throwSealed();
+  }
+}
+
+/** @internal */
+export function dev_sealSetupScope(s: Scope): void {
+  dev_sealedScopes.add(s);
+  s.use = dev_throwSealed;
+  s.useAll = dev_throwSealed;
+  s.adopt = dev_throwSealed;
 }
 
 /** @internal */
@@ -336,6 +358,7 @@ export function createH(parentScope: Scope): H {
     specOrChildren?: BindSpec<ElementOf<T>> | Children,
     maybeChildren?: Children,
   ): ElementOf<T> {
+    __DEV__ && dev_assertNotSealed(parentScope);
     const el = document.createElement(tag) as ElementOf<T>;
 
     if (
@@ -399,7 +422,9 @@ export function view<T extends Node>(fn: (h: H) => T | View<T>, options?: ScopeO
   const h = createH(s);
   try {
     const res = __DEV__ ? dev_runInBranchScope(s, () => fn(h)) : fn(h);
-    return { el: isView(res) ? (s.use(res).el as T) : res, dispose: s.dispose };
+    const el = isView(res) ? (s.use(res).el as T) : res;
+    __DEV__ && dev_sealSetupScope(s);
+    return { el, dispose: s.dispose };
   } catch (err) {
     s.dispose();
     throw err;

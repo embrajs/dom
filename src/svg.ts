@@ -1,6 +1,14 @@
 import type { DisposableLike, Scope } from "@embra/disposable";
 import { isReadable, watch } from "@embra/reactivity";
-import { appendChildren, bindRecord, dev_assertNotOuterScope, setAttr, setStyle, toClass } from "./dom";
+import {
+  appendChildren,
+  bindRecord,
+  dev_assertNotOuterScope,
+  dev_assertNotSealed,
+  setAttr,
+  setStyle,
+  toClass,
+} from "./dom";
 import { listen } from "./listen";
 import type { AttrValue, Children, H, StyleValue, SvgBindSpec, SvgElementOf, SvgTagName } from "./types";
 import { isNode, isView } from "./utils";
@@ -116,6 +124,7 @@ export function svg<T extends SvgTagName>(
   specOrChildren?: SvgBindSpec<SvgElementOf<T>, any> | Children,
   maybeChildren?: Children,
 ): SvgElementOf<T> {
+  __DEV__ && dev_assertNotSealed(h.scope);
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag) as SvgElementOf<T>;
 
   if (

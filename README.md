@@ -234,7 +234,7 @@ const unmount = mount(document.body, Workspace());
 - **Explicit `Readable` values only**: Reactive props and children accept `T | Readable<T>`, never arbitrary `() => T` thunks. Use `derived()` or `computed()` for derived values.
 - **Explicit CSS strings for `style`**: Numeric values are rejected by TypeScript so unitless properties like `opacity` or `z-index` never receive an accidental `px` suffix.
 - **No scope drilling or outer-`h` leaks**: Never pass a parent component's `Scope` into a child component—compose child `View`s instead. Name every `view` / `when` / `match` / `each` callback parameter `h` to shadow any outer `h`; binding via an outer `h` throws immediately in development builds (pruned in production).
-- **Deterministic tests & fail-fast dev checks**: Duplicate keys in `each` and outer-`h` reactive leaks throw in development (pruned in production). Combine `@embra/reactivity`'s `flush()` with `@embra/disposable/debug`'s `trackLeaks()` for synchronous DOM and zero-leak assertions.
+- **Deterministic tests & fail-fast dev checks**: Duplicate keys in `each`, outer-`h` reactive leaks across branches, and post-setup calls to `h(...)`, `svg(h, ...)`, or `h.scope.use()` / `useAll()` / `adopt()` after a `view` / `when` / `match` / `each` callback has returned all throw immediately in development (pruned in production). Combine `@embra/reactivity`'s `flush()` with `@embra/disposable/debug`'s `trackLeaks()` for synchronous DOM and zero-leak assertions.
 
 ## Documentation
 

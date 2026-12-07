@@ -8,7 +8,7 @@ import {
   type Writable,
   writable,
 } from "@embra/reactivity";
-import { createH, dev_runInBranchScope } from "./dom";
+import { createH, dev_runInBranchScope, dev_sealSetupScope } from "./dom";
 import type { BranchResult, H, Present, View } from "./types";
 import { isView, toNodes } from "./utils";
 
@@ -70,6 +70,7 @@ function mountSwitch(
         inner$ = getKey && key !== false ? sub.use(writable(val)) : null;
         const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(childH, inner$)) : handler(childH, inner$);
         const nodes = mountBranchNodes(res, sub);
+        __DEV__ && dev_sealSetupScope(sub);
         if (nodes.length) {
           anchor.before(...nodes);
         }
@@ -220,6 +221,7 @@ export function each<T, K extends string | number>(
             ? dev_runInBranchScope(sub, () => render(childH, item_, index_))
             : render(childH, item_, index_);
           entry.nodes_ = mountBranchNodes(res, sub);
+          __DEV__ && dev_sealSetupScope(sub);
         }
         nextEntries.push(entry);
       }

@@ -1,8 +1,8 @@
-import { scope } from "@embra/disposable";
-import { trackLeaks } from "@embra/disposable/debug";
+import { scope, scopeOne, scopeSet } from "@embra/disposable";
+import { inspect, trackLeaks } from "@embra/disposable/debug";
 import { derived, flush, reactiveList, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
-import { createH, each, isView, match, mount, type View, view, when } from "../src";
+import { createH, each, type H, isView, match, mount, svg, type View, view, when } from "../src";
 import { setDevMode } from "./setup";
 
 describe("when", () => {
@@ -511,5 +511,96 @@ describe("dev outer-scope leak guard", () => {
       ]).textContent,
     ).toBe("fbA1");
     s2.dispose();
+  });
+
+  it("seals h and h.scope after view/when/match/each setup returns in dev mode, while allowing child scopes, reads, createH, and prod mode", () => {
+    const report = trackLeaks(() => {
+      let staleH!: H;
+      let dynamicCleanupCalls = 0;
+      const onClickSlot = vi.fn();
+
+      const v = view(
+        (h) => {
+          staleH = h;
+          const slot = h.scope.use(scopeOne());
+          const pool = h.scope.use(scopeSet());
+          return h("button", {
+            on: {
+              click: () => {
+                // Child scopes created during setup remain mutable
+                slot.use(() => {
+                  dynamicCleanupCalls++;
+                });
+                pool.use(() => {
+                  dynamicCleanupCalls++;
+                });
+                onClickSlot(h.scope.signal.aborted, h.scope.disposed, h.scope.size, inspect(h.scope).name);
+              },
+            },
+          });
+        },
+        { name: "SealedComp" },
+      );
+
+      // Legitimate post-setup child scope usage and metadata reads succeed
+      v.el.click();
+      expect(onClickSlot).toHaveBeenCalledWith(false, false, 3, "SealedComp");
+
+      // Post-setup mutations via stale h / svg / h.scope throw immediately in dev mode
+      expect(() => staleH("span", "late")).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => svg(staleH, "circle", { r: 4 })).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => staleH.scope.use(() => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => staleH.scope.useAll([() => {}])).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => staleH.scope.adopt({}, () => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+
+      v.dispose();
+      expect(dynamicCleanupCalls).toBe(2);
+
+      // Branch scopes in when / each are sealed after setup too
+      let whenH!: H;
+      const show$ = writable(true);
+      const wv = when(show$, (h) => {
+        whenH = h;
+        return h("span", "ok");
+      });
+      expect(() => whenH("span")).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => whenH.scope.use(() => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      wv.dispose();
+
+      let rowH!: H;
+      const items$ = writable([{ id: "1" }]);
+      const ev = each(
+        items$,
+        (it) => it.id,
+        (h) => {
+          rowH = h;
+          return h("li", "row");
+        },
+      );
+      expect(() => rowH("li")).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => rowH.scope.use(() => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      ev.dispose();
+
+      // Imperative createH(scope) is never sealed
+      const impScope = scope();
+      const impH = createH(impScope);
+      expect(impH("div").tagName).toBe("DIV");
+      impScope.use(() => {});
+      impScope.dispose();
+    });
+
+    expect(report.leaks).toEqual([]);
+
+    // Production mode disables post-setup sealing completely
+    setDevMode(false);
+    let prodH!: H;
+    const prodView = view((h) => {
+      prodH = h;
+      return h("div");
+    });
+    expect(prodH("span").tagName).toBe("SPAN");
+    expect(svg(prodH, "circle").tagName).toBe("circle");
+    prodH.scope.use(() => {});
+    prodView.dispose();
   });
 });
