@@ -26,8 +26,8 @@ export default defineConfig({
   },
   exports: [
     {
-      title: "{ view, mount, createH } (core)",
-      code: "export { view, mount, createH } from './src'",
+      title: "{ view, mount, createH, svg } (core)",
+      code: "export { view, mount, createH, svg } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {

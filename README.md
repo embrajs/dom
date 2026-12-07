@@ -63,11 +63,11 @@ unmount();
 
 ## Core Concepts
 
-### Elements, Bindings & Events (`view` / `listen`)
+### Elements, SVG, Bindings & Events (`view` / `svg` / `listen`)
 
 `view((h) => el, options?)` creates a self-owning `View` (`{ el, dispose }`) backed by an internal `@embra/disposable` `Scope` (accessible via `h.scope`; pass optional `ScopeOptions` like `{ name: "Field" }` for leak reports). If the callback throws during construction, already-registered resources are disposed automatically.
 
-`h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or custom element tag, and returns the native element directly. Every binding accepts a static value or a reactive `Readable`:
+`h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or hyphenated custom element tag, and returns the native element directly. For SVG elements, call the stateless `svg(h, tag, spec?, children?)` helper—it creates native `SVGElement`s in the SVG namespace bound to `h.scope` with zero extra closures, handles `class` via `setAttribute("class", ...)`, and binds top-level SVG attributes (`viewBox`, `d`, `cx`, `cy`, `r`, `fill`, `"stroke-width"`, etc.) directly via `setAttribute` / `removeAttribute`. Every binding accepts a static value or a reactive `Readable`:
 
 - `class`: sets `el.className` from strings, falsy values (`false`/`null`/`undefined`), boolean token maps, and arbitrarily nested arrays, with single-level `Readable`s allowed anywhere in static structures (no nested `Readable` inside a `Readable`).
 - `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map, passed as explicit CSS strings.

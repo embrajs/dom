@@ -1,7 +1,7 @@
 ---
 
 name: embra-dom
-description: Build reactive browser DOM interfaces on @embra/reactivity and @embra/disposable using view, createH, h, when, match, each, listen, and mount.
+description: Build reactive browser DOM interfaces on @embra/reactivity and @embra/disposable using view, createH, h, svg, when, match, each, listen, and mount.
 ---
 
 # @embra/dom
@@ -79,9 +79,9 @@ const unmount = mount(document.body, App());
 unmount();
 ```
 
-## 2. Elements, Bindings & Events (`h` / `listen`)
+## 2. Elements, SVG, Bindings & Events (`h` / `svg` / `listen`)
 
-`h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or custom element tag (e.g. `"my-widget"`), and returns a native `HTMLElement` directly. `children` accepts a single child or arbitrarily nested static arrays (ignoring `null`/`undefined`/`false`, never nested `Readable`). Use `source$.subscribe(...)` directly when syncing reactive state onto pre-existing DOM nodes like `document.body`.
+`h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or hyphenated custom element tag (e.g. `"my-widget"`), and returns a native `HTMLElement` directly. For SVG elements, use the stateless top-level **`svg(h, tag, spec?, children?)`** helper: it creates native `SVGElement`s in the SVG namespace bound to `h.scope` with zero extra builder closures, accepts `SVGElementTagNameMap` tags, binds `class` via `setAttribute("class", ...)`, and writes any other top-level key directly via `setAttribute` / `removeAttribute` preserving exact SVG casing (`viewBox`, `d`, `cx`, `cy`, `r`, `fill`, `"stroke-width"`, etc.). `children` accepts a single child or arbitrarily nested static arrays (ignoring `null`/`undefined`/`false`, never nested `Readable`). Use `source$.subscribe(...)` directly when syncing reactive state onto pre-existing DOM nodes like `document.body`.
 
 Every binding option accepts a static value or a `Readable<T>` (never a `() => T` thunk, and never a `Readable` nested inside another `Readable`):
 
@@ -184,5 +184,5 @@ const unmount = mount(document.body, App());
 - **Deterministic tests**: call `flush()` from `@embra/reactivity` after state writes to drain microtask bindings synchronously, and wrap test runs in `trackLeaks()` from `@embra/disposable/debug` to verify zero leaked scopes after disposal.
 - **Dev-only guards (pruned in production)**:
   - Duplicate keys in `each(...)` throw immediately.
-  - Calling an outer `h` to register reactive bindings or child views inside a `view` / `when` / `match` / `each` callback throws immediately.
+  - Calling an outer `h` (including via `svg(outerH, ...)`) to register reactive bindings or child views inside a `view` / `when` / `match` / `each` callback throws immediately.
 - **Short-lived overlays inside long-lived components**: use a dedicated `const overlays = h.scope.use(scopeSet())` (or `scopeMap()`) rather than pushing repeatedly created/closed resources directly into a long-lived array `scope()`.

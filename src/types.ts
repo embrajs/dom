@@ -84,15 +84,19 @@ export type AttrInput =
   | Readonly<Record<string, MaybeReadable<AttrValue>>>
   | Readable<Readonly<Record<string, AttrValue>>>;
 
+type AnyEventHandler = { bivarianceHack(event: Event): void }["bivarianceHack"];
+
 /**
- * Typed DOM event listener map keyed by standard `HTMLElementEventMap` event names or custom event names.
+ * Typed DOM event listener map keyed by standard event map names (`HTMLElementEventMap` by default,
+ * or `SVGElementEventMap` for {@link SvgBindSpec}) or custom event names.
  *
+ * @typeParam M - Event map interface (defaults to `HTMLElementEventMap`).
  * @category Types
  */
-export type EventHandlers = {
-  [K in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[K]) => void;
+export type EventHandlers<M = HTMLElementEventMap> = {
+  [K in keyof M]?: (event: M[K]) => void;
 } & {
-  [event: string]: ((event: Event) => void) | undefined;
+  [event: string]: AnyEventHandler | undefined;
 };
 
 type IfEquals<X, Y, A = X, B = never> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? A : B;
@@ -150,6 +154,37 @@ export type BindSpec<T extends Element = HTMLElement> = {
    */
   ref?: (el: T) => DisposableLike | null | undefined | readonly (DisposableLike | null | undefined)[];
 } & DomProps<T>;
+
+/**
+ * Static and fine-grained reactive DOM bindings applied by {@link svg}.
+ *
+ * Accepts the 5 special binding keys (`class`, `style`, `attrs`, `on`, `ref`) plus any SVG/DOM
+ * attribute directly at the top level via `setAttribute` / `removeAttribute` (e.g. `viewBox`, `d`,
+ * `cx`, `cy`, `r`, `fill`, `stroke`, `"stroke-width"`). `class` automatically binds via
+ * `setAttribute("class", ...)` to avoid SVG's read-only `SVGAnimatedString` `className`.
+ *
+ * @typeParam T - The target `SVGElement` subtype for `ref` inference.
+ * @typeParam S - Optional spec shape used internally by {@link svg} to type-check arbitrary top-level attributes strictly.
+ * @category Types
+ */
+export type SvgBindSpec<T extends SVGElement = SVGElement, S = object> = {
+  /** Binds the SVG `class` attribute from strings, falsy values, token maps, arrays, and single-level `Readable`s. */
+  class?: ClassInput;
+  /** Binds inline CSS properties and `--custom-properties` (no implicit `number -> px` conversion). */
+  style?: StyleInput;
+  /** Binds SVG/DOM attributes via `setAttribute` / `removeAttribute` (e.g. `data-*`, `aria-*`, `role`). */
+  attrs?: AttrInput;
+  /** Registers DOM event listeners via `addEventListener`, removed automatically on cleanup. */
+  on?: EventHandlers<SVGElementEventMap>;
+  /**
+   * Invoked synchronously with the element (after bindings and children in `svg()`).
+   * Returning a `DisposableLike` (`() => void`, `{ dispose() }`, or `Scope`) or an array of them
+   * registers each non-nullish cleanup on the active scope automatically.
+   */
+  ref?: (el: T) => DisposableLike | null | undefined | readonly (DisposableLike | null | undefined)[];
+} & {
+  [K in Exclude<keyof S & string, "class" | "style" | "attrs" | "on" | "ref">]?: MaybeReadable<AttrValue>;
+};
 
 /**
  * A self-owning UI unit pairing its root DOM node with a `dispose()` method.
@@ -216,11 +251,12 @@ export type MountHost = Element | DocumentFragment | Comment;
 export type MountTarget = Node | View<Node> | null | undefined | false;
 
 /**
- * Valid tag name accepted by `h(...)`: any standard HTML tag with full autocomplete, or a custom element tag.
+ * Valid tag name accepted by `h(...)`: any standard HTML tag with full autocomplete, or a valid
+ * hyphenated custom element tag (per WHATWG spec, preventing accidental HTML-namespace SVG tags).
  *
  * @category Types
  */
-export type TagName = keyof HTMLElementTagNameMap | (string & {});
+export type TagName = keyof HTMLElementTagNameMap | `${string}-${string}`;
 
 /**
  * Infers the exact `HTMLElement` subtype from a tag name such as `"input"` (`HTMLInputElement`),
@@ -231,6 +267,21 @@ export type TagName = keyof HTMLElementTagNameMap | (string & {});
 export type ElementOf<T extends string> = T extends keyof HTMLElementTagNameMap
   ? HTMLElementTagNameMap[T]
   : HTMLElement;
+
+/**
+ * Valid tag name accepted by {@link svg}: any standard SVG tag with full `SVGElementTagNameMap` autocomplete.
+ *
+ * @category Types
+ */
+export type SvgTagName = keyof SVGElementTagNameMap;
+
+/**
+ * Infers the exact `SVGElement` subtype from an SVG tag name such as `"svg"` (`SVGSVGElement`),
+ * `"path"` (`SVGPathElement`), or `"circle"` (`SVGCircleElement`).
+ *
+ * @category Types
+ */
+export type SvgElementOf<T extends SvgTagName> = SVGElementTagNameMap[T];
 
 /**
  * Scope-bound real-DOM element builder returned by {@link createH} and passed into {@link view},

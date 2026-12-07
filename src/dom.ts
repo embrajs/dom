@@ -6,7 +6,8 @@ import { isNode, isView } from "./utils";
 
 const EMPTY: Record<string, any> = {};
 
-function toClass(v: any, track?: boolean): string | null {
+/** @internal */
+export function toClass(v: any, track?: boolean): string | null {
   if (typeof v === "string") {
     return v;
   }
@@ -75,7 +76,8 @@ export function dev_runInBranchScope<R>(sub: Scope, fn: () => R): R {
   }
 }
 
-function dev_assertNotOuterScope(s: Scope): void {
+/** @internal */
+export function dev_assertNotOuterScope(s: Scope): void {
   if (dev_minScopeId && dev_getScopeId(s) < dev_minScopeId) {
     throw new Error(
       "Outer `h` cannot register reactive bindings or child views inside a `view`/`when`/`match`/`each` callback. Use the callback's own `h` parameter or return a standalone View component.",
@@ -83,7 +85,8 @@ function dev_assertNotOuterScope(s: Scope): void {
   }
 }
 
-function setStyle(style: CSSStyleDeclaration, prop: string, value: StyleValue): void {
+/** @internal */
+export function setStyle(style: CSSStyleDeclaration, prop: string, value: StyleValue): void {
   const v = value ?? "";
   if (prop[0] === "-") {
     style.setProperty(prop, v);
@@ -92,7 +95,8 @@ function setStyle(style: CSSStyleDeclaration, prop: string, value: StyleValue): 
   }
 }
 
-function setAttr(el: Element, attr: string, value: AttrValue): void {
+/** @internal */
+export function setAttr(el: Element, attr: string, value: AttrValue): void {
   if (value == null || value === false) {
     el.removeAttribute(attr);
   } else {
@@ -100,7 +104,8 @@ function setAttr(el: Element, attr: string, value: AttrValue): void {
   }
 }
 
-function bindRecord<T, V>(
+/** @internal */
+export function bindRecord<T, V>(
   target: T,
   input: Readonly<Record<string, MaybeReadable<V>>> | Readable<Readonly<Record<string, V>>>,
   apply: (target: T, key: string, value: V | null) => void,
@@ -176,7 +181,8 @@ function bindControl<V>(el: any, prop: "value" | "checked", val: MaybeReadable<V
   }
 }
 
-function appendChildren(parent: Element, child: Children | undefined, s: Scope, root?: boolean): void {
+/** @internal */
+export function appendChildren(parent: Element, child: Children | undefined, s: Scope, root?: boolean): void {
   if (child == null || child === false) {
     return;
   }
