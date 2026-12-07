@@ -295,8 +295,7 @@ function applySpec<T extends Element>(
  * @example
  * ```ts
  * import { scope } from "@embra/disposable";
- * import { type Writable } from "@embra/reactivity";
- * import { createH, mount, type View } from "@embra/dom";
+ * import { createH, type View } from "@embra/dom";
  *
  * class SearchBox implements View<HTMLDivElement> {
  *   readonly #s = scope({ name: "SearchBox" });
@@ -304,13 +303,18 @@ function applySpec<T extends Element>(
  *   readonly el: HTMLDivElement;
  *   readonly dispose = this.#s.dispose;
  *
- *   constructor(query$: Writable<string>) {
+ *   constructor(defaultValue = "") {
  *     const h = createH(this.#s);
- *     this.#input = h("input", { type: "search", value: query$ });
+ *     this.#input = h("input", { type: "search", value: defaultValue });
  *     this.el = h("div", { class: "search-box" }, [this.#input]);
  *   }
  *
- *   focus() {
+ *   get value() {
+ *     return this.#input.value;
+ *   }
+ *
+ *   reset() {
+ *     this.#input.value = "";
  *     this.#input.focus();
  *   }
  * }
@@ -367,17 +371,16 @@ export function createH(parentScope: Scope): H {
  * import { derived, writable } from "@embra/reactivity";
  * import { mount, view } from "@embra/dom";
  *
- * function Counter() {
- *   const count$ = writable(0);
- *   const disabled$ = derived(count$, (n) => n >= 10);
+ * const Counter = () =>
+ *   view((h) => {
+ *     const count$ = writable(0);
+ *     const disabled$ = derived(count$, (n) => n >= 10);
  *
- *   return view((h) =>
- *     h("div", { class: "counter" }, [
+ *     return h("div", { class: "counter" }, [
  *       h("span", ["Count: ", count$]),
  *       h("button", { disabled: disabled$, on: { click: () => count$.update((n) => n + 1) } }, "+1"),
- *     ]),
- *   );
- * }
+ *     ]);
+ *   });
  *
  * const unmount = mount(document.body, Counter());
  * unmount();

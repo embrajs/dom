@@ -8,8 +8,8 @@ interface Item {
   title: string;
 }
 
-function DetailPreview(item$: Readable<Item>): View<HTMLElement> {
-  return view((h) =>
+const DetailPreview = (item$: Readable<Item>): View<HTMLElement> =>
+  view((h) =>
     h("aside", { class: "detail" }, [
       h(
         "h3",
@@ -17,25 +17,24 @@ function DetailPreview(item$: Readable<Item>): View<HTMLElement> {
       ),
     ]),
   );
-}
 
-function Explorer(): View<HTMLElement> {
-  const items$ = writable<Item[]>([
-    { id: "1", title: "Reactivity" },
-    { id: "2", title: "Disposable" },
-    { id: "3", title: "DOM" },
-  ]);
-  const query$ = writable("");
-  const selectedId$ = writable<string | null>(null);
+const Explorer = (): View<HTMLElement> =>
+  view((h) => {
+    const items$ = writable<Item[]>([
+      { id: "1", title: "Reactivity" },
+      { id: "2", title: "Disposable" },
+      { id: "3", title: "DOM" },
+    ]);
+    const query$ = writable("");
+    const selectedId$ = writable<string | null>(null);
 
-  const filtered$ = derived([items$, query$], (items, q) => {
-    const k = q.trim().toLowerCase();
-    return k ? items.filter((i) => i.title.toLowerCase().includes(k)) : items;
-  });
-  const selected$ = derived([items$, selectedId$], (items, id) => items.find((i) => i.id === id) ?? null);
+    const filtered$ = derived([items$, query$], (items, q) => {
+      const k = q.trim().toLowerCase();
+      return k ? items.filter((i) => i.title.toLowerCase().includes(k)) : items;
+    });
+    const selected$ = derived([items$, selectedId$], (items, id) => items.find((i) => i.id === id) ?? null);
 
-  return view((h) =>
-    h("section", { class: "explorer" }, [
+    return h("section", { class: "explorer" }, [
       h("header", { class: "toolbar" }, [
         h("input", {
           class: "search",
@@ -66,9 +65,8 @@ function Explorer(): View<HTMLElement> {
         ),
       ]),
       when(selected$, (_, item$) => DetailPreview(item$)),
-    ]),
-  );
-}
+    ]);
+  });
 
 describe("integration: Explorer with view() + self-owning child Views + zero leaks", () => {
   it("composes real HTMLElement trees, keyed lists, and self-owning child Views with zero leaks", () => {

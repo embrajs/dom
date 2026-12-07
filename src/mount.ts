@@ -22,15 +22,14 @@ import { isView, toNodes } from "./utils";
  * import { writable } from "@embra/reactivity";
  * import { mount, view } from "@embra/dom";
  *
- * function Counter() {
- *   const count$ = writable(0);
- *   return view((h) =>
- *     h("div", { class: "counter" }, [
+ * const Counter = () =>
+ *   view((h) => {
+ *     const count$ = writable(0);
+ *     return h("div", { class: "counter" }, [
  *       h("span", ["Count: ", count$]),
  *       h("button", { on: { click: () => count$.update((n) => n + 1) } }, "+1"),
- *     ]),
- *   );
- * }
+ *     ]);
+ *   });
  *
  * const unmount = mount(document.body, Counter());
  * unmount();
