@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="x-ua-compatible" content="IE=edge">
-    <title>dom | @embra/dom - v0.1.0</title>
+    <title>createH | @embra/dom - v0.1.0</title>
     <meta name="description" content="Documentation for @embra/dom">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="../assets/style.css">
@@ -57,21 +57,21 @@
       <div class="col-content">
         <div class="tsd-page-title">
           <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
-            <li><a href="" aria-current="page">dom</a></li>
+            <li><a href="" aria-current="page">createH</a></li>
           </ul>
-          <h1>Function dom</h1>
+          <h1>Function createH</h1>
         </div>
         <section class="tsd-panel">
           <ul class="tsd-signatures">
             <li class="">
-              <div class="tsd-signature tsd-anchor-link" id="dom">
-                <span class="tsd-kind-call-signature">dom</span><span class="tsd-signature-symbol">(</span
+              <div class="tsd-signature tsd-anchor-link" id="createh">
+                <span class="tsd-kind-call-signature">createH</span><span class="tsd-signature-symbol">(</span
                 ><span class="tsd-kind-parameter">parentScope</span><span class="tsd-signature-symbol">:</span>
                 <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
                   >Scope</a
                 ><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/Dom.html" class="tsd-signature-type tsd-kind-interface">Dom</a><a
-                  href="#dom"
+                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><a
+                  href="#createh"
                   aria-label="Permalink"
                   class="tsd-anchor-icon"
                   ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -81,18 +81,22 @@
               </div>
               <div class="tsd-description">
                 <div class="tsd-comment tsd-typography">
-                  <p>Creates a lightweight DOM builder <code>h</code> bound to <code>scope</code>.</p>
                   <p>
-                    Every call to <code>h(tag, spec?, children?)</code> returns a real native
-                    <code>HTMLElement</code> (zero wrapper objects). All reactive subscriptions, event listeners, and
-                    adopted child <a href="../interfaces/View.html" class="tsd-kind-interface">View</a>s (including
-                    dynamic regions from <code>when</code>, <code>match</code>, and <code>each</code>) are registered
-                    directly on <code>scope</code> and cleaned up deterministically on disposal.
+                    Creates a real-DOM element builder <code>h</code> bound to an existing
+                    <code>@embra/disposable</code> <code>Scope</code>.
                   </p>
                   <p>
-                    Components remain self-owning: each component creates its own <code>scope()</code> +
-                    <code>dom(s)</code> internally and returns <code>{ el: root, dispose: s.dispose }</code> without
-                    accepting a parent <code>scope</code>.
+                    Every call to <code>h(tag, spec?, children?)</code> returns a real native
+                    <code>HTMLElement</code> (zero wrapper objects). All reactive subscriptions, event listeners,
+                    <code>ref</code> cleanups, and adopted child
+                    <a href="../interfaces/View.html" class="tsd-kind-interface">View</a>s are registered directly on
+                    <code>parentScope</code> and cleaned up deterministically on disposal.
+                  </p>
+                  <p>
+                    Prefer <a href="view.html" class="tsd-kind-function">view</a> for function components and inline
+                    mounts. Use <code>createH(this.#s)</code> when a stateful <code>class</code> widget or custom
+                    lifecycle host owns its own <code>Scope</code> directly (never pass a parent component's
+                    <code>Scope</code> down into a child component).
                   </p>
                 </div>
                 <div class="tsd-parameters">
@@ -111,18 +115,18 @@
                       <div class="tsd-comment tsd-typography">
                         <p>
                           The <code>@embra/disposable</code> <code>Scope</code> (e.g. <code>scope()</code> or
-                          <code>scopeSet()</code>) owning created bindings.
+                          <code>scopeSet()</code>) owned by the host.
                         </p>
                       </div>
                     </li>
                   </ul>
                 </div>
                 <h4 class="tsd-returns-title">
-                  Returns <a href="../interfaces/Dom.html" class="tsd-signature-type tsd-kind-interface">Dom</a>
+                  Returns <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a>
                 </h4>
                 <p>
-                  A <a href="../interfaces/Dom.html" class="tsd-kind-interface">Dom</a> builder function
-                  <code>h</code> with <code>.scope</code>.
+                  An <a href="../interfaces/H.html" class="tsd-kind-interface">H</a> builder function with
+                  <code>.scope</code>.
                 </p>
 
                 <div class="tsd-comment tsd-typography">
@@ -135,7 +139,7 @@
                       >
                     </h4>
                     <pre
-                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">scope</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/disposable&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">derived</span><span class="hl-1">, </span><span class="hl-4">writable</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/reactivity&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">dom</span><span class="hl-1">, </span><span class="hl-4">mount</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">View</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">function</span><span class="hl-1"> </span><span class="hl-0">Counter</span><span class="hl-1">(): </span><span class="hl-6">View</span><span class="hl-1">&lt;</span><span class="hl-6">HTMLDivElement</span><span class="hl-1">&gt; {</span><br/><span class="hl-1">  </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-7">s</span><span class="hl-1"> = </span><span class="hl-0">scope</span><span class="hl-1">();</span><br/><span class="hl-1">  </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-7">h</span><span class="hl-1"> = </span><span class="hl-0">dom</span><span class="hl-1">(</span><span class="hl-4">s</span><span class="hl-1">);</span><br/><span class="hl-1">  </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-7">count$</span><span class="hl-1"> = </span><span class="hl-0">writable</span><span class="hl-1">(</span><span class="hl-8">0</span><span class="hl-1">);</span><br/><br/><span class="hl-1">  </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-7">root</span><span class="hl-1"> = </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;div&quot;</span><span class="hl-1">, { </span><span class="hl-4">class:</span><span class="hl-1"> </span><span class="hl-2">&quot;counter&quot;</span><span class="hl-1"> }, [</span><br/><span class="hl-1">    </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;span&quot;</span><span class="hl-1">, [</span><span class="hl-2">&quot;Count: &quot;</span><span class="hl-1">, </span><span class="hl-4">count$</span><span class="hl-1">]),</span><br/><span class="hl-1">    </span><span class="hl-0">h</span><span class="hl-1">(</span><br/><span class="hl-1">      </span><span class="hl-2">&quot;button&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">      {</span><br/><span class="hl-1">        </span><span class="hl-4">disabled:</span><span class="hl-1"> </span><span class="hl-0">derived</span><span class="hl-1">(</span><span class="hl-4">count$</span><span class="hl-1">, (</span><span class="hl-4">n</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">n</span><span class="hl-1"> &gt;= </span><span class="hl-8">10</span><span class="hl-1">),</span><br/><span class="hl-1">        </span><span class="hl-4">on:</span><span class="hl-1"> { </span><span class="hl-0">click</span><span class="hl-4">:</span><span class="hl-1"> () </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">count$</span><span class="hl-1">.</span><span class="hl-0">update</span><span class="hl-1">((</span><span class="hl-4">n</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">n</span><span class="hl-1"> + </span><span class="hl-8">1</span><span class="hl-1">) },</span><br/><span class="hl-1">      },</span><br/><span class="hl-1">      </span><span class="hl-2">&quot;+1&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">    ),</span><br/><span class="hl-1">  ]);</span><br/><br/><span class="hl-1">  </span><span class="hl-3">return</span><span class="hl-1"> { </span><span class="hl-4">el:</span><span class="hl-1"> </span><span class="hl-4">root</span><span class="hl-1">, </span><span class="hl-4">dispose:</span><span class="hl-1"> </span><span class="hl-4">s</span><span class="hl-1">.</span><span class="hl-4">dispose</span><span class="hl-1"> };</span><br/><span class="hl-1">}</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-7">unmount</span><span class="hl-1"> = </span><span class="hl-0">mount</span><span class="hl-1">(</span><span class="hl-4">document</span><span class="hl-1">.</span><span class="hl-4">body</span><span class="hl-1">, </span><span class="hl-0">Counter</span><span class="hl-1">());</span><br/><span class="hl-0">unmount</span><span class="hl-1">();</span>
+                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">scope</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/disposable&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createH</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">View</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">class</span><span class="hl-1"> </span><span class="hl-9">SearchBox</span><span class="hl-1"> </span><span class="hl-5">implements</span><span class="hl-1"> </span><span class="hl-9">View</span><span class="hl-1">&lt;</span><span class="hl-9">HTMLDivElement</span><span class="hl-1">&gt; {</span><br/><span class="hl-1">  </span><span class="hl-5">readonly</span><span class="hl-1"> </span><span class="hl-4">#s</span><span class="hl-1"> = </span><span class="hl-0">scope</span><span class="hl-1">({ </span><span class="hl-4">name:</span><span class="hl-1"> </span><span class="hl-2">&quot;SearchBox&quot;</span><span class="hl-1"> });</span><br/><span class="hl-1">  </span><span class="hl-5">readonly</span><span class="hl-1"> </span><span class="hl-4">#input</span><span class="hl-1">: </span><span class="hl-9">HTMLInputElement</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-5">readonly</span><span class="hl-1"> </span><span class="hl-4">el</span><span class="hl-1">: </span><span class="hl-9">HTMLDivElement</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-5">readonly</span><span class="hl-1"> </span><span class="hl-4">dispose</span><span class="hl-1"> = </span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#s</span><span class="hl-1">.</span><span class="hl-4">dispose</span><span class="hl-1">;</span><br/><br/><span class="hl-1">  </span><span class="hl-5">constructor</span><span class="hl-1">(</span><span class="hl-4">defaultValue</span><span class="hl-1"> = </span><span class="hl-2">&quot;&quot;</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">h</span><span class="hl-1"> = </span><span class="hl-0">createH</span><span class="hl-1">(</span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#s</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#input</span><span class="hl-1"> = </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;input&quot;</span><span class="hl-1">, { </span><span class="hl-4">type:</span><span class="hl-1"> </span><span class="hl-2">&quot;search&quot;</span><span class="hl-1">, </span><span class="hl-4">value:</span><span class="hl-1"> </span><span class="hl-4">defaultValue</span><span class="hl-1"> });</span><br/><span class="hl-1">    </span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">el</span><span class="hl-1"> = </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;div&quot;</span><span class="hl-1">, { </span><span class="hl-4">class:</span><span class="hl-1"> </span><span class="hl-2">&quot;search-box&quot;</span><span class="hl-1"> }, [</span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#input</span><span class="hl-1">]);</span><br/><span class="hl-1">  }</span><br/><br/><span class="hl-1">  </span><span class="hl-5">get</span><span class="hl-1"> </span><span class="hl-0">value</span><span class="hl-1">() {</span><br/><span class="hl-1">    </span><span class="hl-3">return</span><span class="hl-1"> </span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#input</span><span class="hl-1">.</span><span class="hl-4">value</span><span class="hl-1">;</span><br/><span class="hl-1">  }</span><br/><br/><span class="hl-1">  </span><span class="hl-0">reset</span><span class="hl-1">() {</span><br/><span class="hl-1">    </span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#input</span><span class="hl-1">.</span><span class="hl-4">value</span><span class="hl-1"> = </span><span class="hl-2">&quot;&quot;</span><span class="hl-1">;</span><br/><span class="hl-1">    </span><span class="hl-5">this</span><span class="hl-1">.</span><span class="hl-4">#input</span><span class="hl-1">.</span><span class="hl-0">focus</span><span class="hl-1">();</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
                   </div>
                 </div>
@@ -144,8 +148,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/0cb3b8a1adaa0d851bb8987be9dcd72a6dacb350/src/dom.ts#L326"
-                        >dom.ts:326</a
+                        href="https://github.com/embrajs/dom/blob/6bbde2f1b99889b6f57df20c92c55caa3f9a31d0/src/dom.ts#L325"
+                        >dom.ts:325</a
                       >
                     </li>
                   </ul>
