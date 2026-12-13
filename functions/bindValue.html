@@ -69,8 +69,8 @@
                 <span class="tsd-kind-call-signature">bindValue</span
                 ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">el</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLInputElement</span>
-                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">HTMLTextAreaElement</span>
-                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">HTMLSelectElement</span
+                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">HTMLSelectElement</span>
+                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">HTMLTextAreaElement</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">value$</span
                 ><span class="tsd-signature-symbol">:</span>
                 <a href="https://embrajs.github.io/reactivity/" class="tsd-signature-type external" target="_blank"
@@ -117,8 +117,7 @@
                     <li>Subscribes before attaching DOM listeners so an initial signal error never leaks listeners.</li>
                   </ul>
                   <p>
-                    For one-way / read-only <code>Readable</code> form values, <code>&lt;progress&gt;</code>, or
-                    <code>&lt;option&gt;</code>, use
+                    For one-way / read-only <code>Readable</code> form values or <code>&lt;option&gt;</code>, use
                     <a href="bindProp.html" class="tsd-kind-function">bindProp</a> (<code
                       >bindProp(input, &quot;value&quot;, readonly$)</code
                     >). On a <code>&lt;select&gt;</code> whose <code>&lt;option&gt;</code>s are populated dynamically
@@ -135,9 +134,9 @@
                         ><span class="tsd-kind-parameter">el</span>:
                         <span class="tsd-signature-type">HTMLInputElement</span>
                         <span class="tsd-signature-symbol">|</span>
-                        <span class="tsd-signature-type">HTMLTextAreaElement</span>
+                        <span class="tsd-signature-type">HTMLSelectElement</span>
                         <span class="tsd-signature-symbol">|</span>
-                        <span class="tsd-signature-type">HTMLSelectElement</span></span
+                        <span class="tsd-signature-type">HTMLTextAreaElement</span></span
                       >
                       <div class="tsd-comment tsd-typography">
                         <p>
@@ -176,8 +175,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/bind.ts#L237"
-                        >src/bind.ts:237</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/bind.ts#L199"
+                        >src/bind.ts:199</a
                       >
                     </li>
                   </ul>

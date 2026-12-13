@@ -62,6 +62,83 @@
           </ul>
           <h1>Function listen</h1>
         </div>
+        <section class="tsd-panel tsd-comment">
+          <div class="tsd-comment tsd-typography">
+            <p>
+              Registers a DOM event listener on <code>target</code> and returns an idempotent cleanup function that
+              removes it. Composes directly into <code>@embra/disposable</code> (<code>scope.use(listen(...))</code>).
+            </p>
+          </div>
+          <div class="tsd-comment tsd-typography">
+            <div class="tsd-tag-param">
+              <h4 class="tsd-anchor-link" id="param-target">
+                Param: target<a href="#param-target" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </h4>
+              <p>
+                The DOM <code>Window</code>, <code>Document</code>, <code>Element</code>, or generic
+                <code>EventTarget</code>.
+              </p>
+            </div>
+            <div class="tsd-tag-param">
+              <h4 class="tsd-anchor-link" id="param-type">
+                Param: type<a href="#param-type" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </h4>
+              <p>The DOM event name.</p>
+            </div>
+            <div class="tsd-tag-param">
+              <h4 class="tsd-anchor-link" id="param-listener">
+                Param: listener<a href="#param-listener" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </h4>
+              <p>Event listener callback or listener object.</p>
+            </div>
+            <div class="tsd-tag-param">
+              <h4 class="tsd-anchor-link" id="param-options">
+                Param: options<a href="#param-options" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </h4>
+              <p>
+                Optional capture boolean or <code>AddEventListenerOptions</code> (forwarded to both add and remove).
+              </p>
+            </div>
+            <div class="tsd-tag-returns">
+              <h4 class="tsd-anchor-link" id="returns">
+                Returns<a href="#returns" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </h4>
+              <p>A <code>Disposer</code> function that removes the registered listener.</p>
+            </div>
+            <div class="tsd-tag-example">
+              <h4 class="tsd-anchor-link" id="example">
+                Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </h4>
+              <pre
+              ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">scope</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/disposable&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">listen</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">s</span><span class="hl-1"> = </span><span class="hl-0">scope</span><span class="hl-1">();</span><br/><span class="hl-4">s</span><span class="hl-1">.</span><span class="hl-0">use</span><span class="hl-1">(</span><span class="hl-0">listen</span><span class="hl-1">(</span><span class="hl-4">window</span><span class="hl-1">, </span><span class="hl-2">&quot;keydown&quot;</span><span class="hl-1">, (</span><span class="hl-4">e</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-3">if</span><span class="hl-1"> (</span><span class="hl-4">e</span><span class="hl-1">.</span><span class="hl-4">key</span><span class="hl-1"> === </span><span class="hl-2">&quot;Escape&quot;</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-4">s</span><span class="hl-1">.</span><span class="hl-0">dispose</span><span class="hl-1">();</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}));</span>
+</code><button type="button">Copy</button></pre>
+            </div>
+          </div>
+        </section>
         <section class="tsd-panel">
           <ul class="tsd-signatures">
             <li class="">
@@ -99,14 +176,6 @@
                 >
               </div>
               <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>
-                    Registers a DOM event listener on <code>target</code> and returns an idempotent cleanup function
-                    that removes it. Composes directly into <code>@embra/disposable</code> (<code
-                      >scope.use(listen(...))</code
-                    >).
-                  </p>
-                </div>
                 <section class="tsd-panel">
                   <h4>Type Parameters</h4>
                   <ul class="tsd-type-parameter-list">
@@ -128,19 +197,12 @@
                         ><span class="tsd-kind-parameter">target</span>:
                         <span class="tsd-signature-type">Window</span></span
                       >
-                      <div class="tsd-comment tsd-typography">
-                        <p>
-                          The DOM <code>Window</code>, <code>Document</code>, <code>Element</code>, or generic
-                          <code>EventTarget</code>.
-                        </p>
-                      </div>
                     </li>
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">type</span>:
                         <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
                       >
-                      <div class="tsd-comment tsd-typography"><p>The DOM event name.</p></div>
                     </li>
                     <li>
                       <span
@@ -152,7 +214,6 @@
                         <span class="tsd-signature-symbol">=&gt;</span>
                         <span class="tsd-signature-type">void</span></span
                       >
-                      <div class="tsd-comment tsd-typography"><p>Event listener callback or listener object.</p></div>
                     </li>
                     <li>
                       <span
@@ -160,12 +221,6 @@
                         <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
                         <span class="tsd-signature-type">AddEventListenerOptions</span></span
                       >
-                      <div class="tsd-comment tsd-typography">
-                        <p>
-                          Optional capture boolean or <code>AddEventListenerOptions</code> (forwarded to both add and
-                          remove).
-                        </p>
-                      </div>
                     </li>
                   </ul>
                 </div>
@@ -175,29 +230,13 @@
                     >Disposer</a
                   >
                 </h4>
-                <p>A <code>Disposer</code> function that removes the registered listener.</p>
-
-                <div class="tsd-comment tsd-typography">
-                  <div class="tsd-tag-example">
-                    <h4 class="tsd-anchor-link" id="example">
-                      Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"
-                        ><svg viewBox="0 0 24 24" aria-hidden="true">
-                          <use href="../assets/icons.svg#icon-anchor"></use>
-                        </svg></a
-                      >
-                    </h4>
-                    <pre
-                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">scope</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/disposable&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">listen</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">s</span><span class="hl-1"> = </span><span class="hl-0">scope</span><span class="hl-1">();</span><br/><span class="hl-4">s</span><span class="hl-1">.</span><span class="hl-0">use</span><span class="hl-1">(</span><span class="hl-0">listen</span><span class="hl-1">(</span><span class="hl-4">window</span><span class="hl-1">, </span><span class="hl-2">&quot;keydown&quot;</span><span class="hl-1">, (</span><span class="hl-4">e</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-3">if</span><span class="hl-1"> (</span><span class="hl-4">e</span><span class="hl-1">.</span><span class="hl-4">key</span><span class="hl-1"> === </span><span class="hl-2">&quot;Escape&quot;</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-4">s</span><span class="hl-1">.</span><span class="hl-0">dispose</span><span class="hl-1">();</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}));</span>
-</code><button type="button">Copy</button></pre>
-                  </div>
-                </div>
                 <aside class="tsd-sources">
                   <ul>
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/listen.ts#L28"
-                        >src/listen.ts:28</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
                       >
                     </li>
                   </ul>
@@ -214,14 +253,14 @@
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Document</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-1">K</a><span
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
                 <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">DocumentEventMap</span
                 ><span class="tsd-signature-symbol">[</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-1">K</a
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                 ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                 <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
@@ -239,9 +278,6 @@
                 >
               </div>
               <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>Registers a typed <code>Document</code> event listener and returns a removal disposer.</p>
-                </div>
                 <section class="tsd-panel">
                   <h4>Type Parameters</h4>
                   <ul class="tsd-type-parameter-list">
@@ -267,7 +303,7 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">type</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-1">K</a></span
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
                       >
                     </li>
                     <li>
@@ -276,7 +312,7 @@
                         ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
                         <span class="tsd-signature-type">DocumentEventMap</span><span class="tsd-signature-symbol"
                           >[</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-1">K</a
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                         ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                         <span class="tsd-signature-symbol">=&gt;</span>
                         <span class="tsd-signature-type">void</span></span
@@ -302,8 +338,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/listen.ts#L35"
-                        >src/listen.ts:35</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
                       >
                     </li>
                   </ul>
@@ -320,14 +356,14 @@
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElement</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-2">K</a><span
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
                 <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElementEventMap</span
                 ><span class="tsd-signature-symbol">[</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-2">K</a
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                 ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                 <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
@@ -345,9 +381,6 @@
                 >
               </div>
               <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>Registers a typed <code>HTMLElement</code> event listener and returns a removal disposer.</p>
-                </div>
                 <section class="tsd-panel">
                   <h4>Type Parameters</h4>
                   <ul class="tsd-type-parameter-list">
@@ -373,7 +406,7 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">type</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-2">K</a></span
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
                       >
                     </li>
                     <li>
@@ -382,7 +415,7 @@
                         ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
                         <span class="tsd-signature-type">HTMLElementEventMap</span><span class="tsd-signature-symbol"
                           >[</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-2">K</a
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                         ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                         <span class="tsd-signature-symbol">=&gt;</span>
                         <span class="tsd-signature-type">void</span></span
@@ -408,8 +441,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/listen.ts#L42"
-                        >src/listen.ts:42</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
                       >
                     </li>
                   </ul>
@@ -426,14 +459,14 @@
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">SVGElement</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-3">K</a><span
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
                 <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">SVGElementEventMap</span
                 ><span class="tsd-signature-symbol">[</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-3">K</a
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                 ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                 <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
@@ -451,9 +484,6 @@
                 >
               </div>
               <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>Registers a typed <code>SVGElement</code> event listener and returns a removal disposer.</p>
-                </div>
                 <section class="tsd-panel">
                   <h4>Type Parameters</h4>
                   <ul class="tsd-type-parameter-list">
@@ -479,7 +509,7 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">type</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-3">K</a></span
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
                       >
                     </li>
                     <li>
@@ -488,7 +518,7 @@
                         ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
                         <span class="tsd-signature-type">SVGElementEventMap</span><span class="tsd-signature-symbol"
                           >[</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-3">K</a
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                         ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                         <span class="tsd-signature-symbol">=&gt;</span>
                         <span class="tsd-signature-type">void</span></span
@@ -514,8 +544,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/listen.ts#L49"
-                        >src/listen.ts:49</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
                       >
                     </li>
                   </ul>
@@ -532,14 +562,14 @@
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">MediaQueryList</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-4">K</a><span
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
                 <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
                 ><span class="tsd-signature-symbol">:</span>
                 <span class="tsd-signature-type">MediaQueryListEventMap</span><span class="tsd-signature-symbol">[</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-4">K</a
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                 ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                 <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
@@ -557,9 +587,6 @@
                 >
               </div>
               <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>Registers a typed <code>MediaQueryList</code> event listener and returns a removal disposer.</p>
-                </div>
                 <section class="tsd-panel">
                   <h4>Type Parameters</h4>
                   <ul class="tsd-type-parameter-list">
@@ -584,7 +611,7 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">type</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-4">K</a></span
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
                       >
                     </li>
                     <li>
@@ -593,7 +620,7 @@
                         ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
                         <span class="tsd-signature-type">MediaQueryListEventMap</span><span class="tsd-signature-symbol"
                           >[</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-4">K</a
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
                         ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
                         <span class="tsd-signature-symbol">=&gt;</span>
                         <span class="tsd-signature-type">void</span></span
@@ -619,8 +646,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/listen.ts#L56"
-                        >src/listen.ts:56</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
                       >
                     </li>
                   </ul>
@@ -629,6 +656,521 @@
             </li>
             <li class="">
               <div class="tsd-signature tsd-anchor-link" id="listen-5">
+                <span class="tsd-kind-call-signature">listen</span><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-5">K</a>
+                <span class="tsd-signature-keyword">extends</span>
+                <span class="tsd-signature-type">&quot;abort&quot;</span><span class="tsd-signature-symbol">&gt;</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">target</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">AbortSignal</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
+                  class="tsd-signature-symbol"
+                  >,</span
+                ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
+                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">AbortSignalEventMap</span
+                ><span class="tsd-signature-symbol">[</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
+                ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span>
+                <span class="tsd-signature-symbol">|</span>
+                <span class="tsd-signature-type">AddEventListenerOptions</span><span class="tsd-signature-symbol"
+                  >,</span
+                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                  >Disposer</a
+                ><a href="#listen-5" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </div>
+              <div class="tsd-description">
+                <section class="tsd-panel">
+                  <h4>Type Parameters</h4>
+                  <ul class="tsd-type-parameter-list">
+                    <li>
+                      <span id="listenk-5"
+                        ><span class="tsd-kind-type-parameter">K</span>
+                        <span class="tsd-signature-keyword">extends</span>
+                        <span class="tsd-signature-type">&quot;abort&quot;</span></span
+                      >
+                    </li>
+                  </ul>
+                </section>
+                <div class="tsd-parameters">
+                  <h4 class="tsd-parameters-title">Parameters</h4>
+                  <ul class="tsd-parameter-list">
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">target</span>:
+                        <span class="tsd-signature-type">AbortSignal</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">type</span>:
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span
+                        ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
+                        <span class="tsd-signature-type">AbortSignalEventMap</span><span class="tsd-signature-symbol"
+                          >[</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                        ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                        <span class="tsd-signature-symbol">=&gt;</span>
+                        <span class="tsd-signature-type">void</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">options</span>:
+                        <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">AddEventListenerOptions</span></span
+                      >
+                    </li>
+                  </ul>
+                </div>
+                <h4 class="tsd-returns-title">
+                  Returns
+                  <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                    >Disposer</a
+                  >
+                </h4>
+                <aside class="tsd-sources">
+                  <ul>
+                    <li>
+                      Defined in
+                      <a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
+                      >
+                    </li>
+                  </ul>
+                </aside>
+              </div>
+            </li>
+            <li class="">
+              <div class="tsd-signature tsd-anchor-link" id="listen-6">
+                <span class="tsd-kind-call-signature">listen</span><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-6">K</a>
+                <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
+                <span class="tsd-signature-type">VisualViewportEventMap</span><span class="tsd-signature-symbol"
+                  >&gt;</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">target</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">VisualViewport</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
+                  class="tsd-signature-symbol"
+                  >,</span
+                ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
+                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
+                ><span class="tsd-signature-symbol">:</span>
+                <span class="tsd-signature-type">VisualViewportEventMap</span><span class="tsd-signature-symbol">[</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
+                ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span>
+                <span class="tsd-signature-symbol">|</span>
+                <span class="tsd-signature-type">AddEventListenerOptions</span><span class="tsd-signature-symbol"
+                  >,</span
+                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                  >Disposer</a
+                ><a href="#listen-6" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </div>
+              <div class="tsd-description">
+                <section class="tsd-panel">
+                  <h4>Type Parameters</h4>
+                  <ul class="tsd-type-parameter-list">
+                    <li>
+                      <span id="listenk-6"
+                        ><span class="tsd-kind-type-parameter">K</span>
+                        <span class="tsd-signature-keyword">extends</span>
+                        <span class="tsd-signature-keyword">keyof</span>
+                        <span class="tsd-signature-type">VisualViewportEventMap</span></span
+                      >
+                    </li>
+                  </ul>
+                </section>
+                <div class="tsd-parameters">
+                  <h4 class="tsd-parameters-title">Parameters</h4>
+                  <ul class="tsd-parameter-list">
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">target</span>:
+                        <span class="tsd-signature-type">VisualViewport</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">type</span>:
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span
+                        ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
+                        <span class="tsd-signature-type">VisualViewportEventMap</span><span class="tsd-signature-symbol"
+                          >[</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                        ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                        <span class="tsd-signature-symbol">=&gt;</span>
+                        <span class="tsd-signature-type">void</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">options</span>:
+                        <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">AddEventListenerOptions</span></span
+                      >
+                    </li>
+                  </ul>
+                </div>
+                <h4 class="tsd-returns-title">
+                  Returns
+                  <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                    >Disposer</a
+                  >
+                </h4>
+                <aside class="tsd-sources">
+                  <ul>
+                    <li>
+                      Defined in
+                      <a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
+                      >
+                    </li>
+                  </ul>
+                </aside>
+              </div>
+            </li>
+            <li class="">
+              <div class="tsd-signature tsd-anchor-link" id="listen-7">
+                <span class="tsd-kind-call-signature">listen</span><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-7">K</a>
+                <span class="tsd-signature-keyword">extends</span>
+                <span class="tsd-signature-type">&quot;slotchange&quot;</span><span class="tsd-signature-symbol"
+                  >&gt;</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">target</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ShadowRoot</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
+                  class="tsd-signature-symbol"
+                  >,</span
+                ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
+                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ShadowRootEventMap</span
+                ><span class="tsd-signature-symbol">[</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
+                ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span>
+                <span class="tsd-signature-symbol">|</span>
+                <span class="tsd-signature-type">AddEventListenerOptions</span><span class="tsd-signature-symbol"
+                  >,</span
+                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                  >Disposer</a
+                ><a href="#listen-7" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </div>
+              <div class="tsd-description">
+                <section class="tsd-panel">
+                  <h4>Type Parameters</h4>
+                  <ul class="tsd-type-parameter-list">
+                    <li>
+                      <span id="listenk-7"
+                        ><span class="tsd-kind-type-parameter">K</span>
+                        <span class="tsd-signature-keyword">extends</span>
+                        <span class="tsd-signature-type">&quot;slotchange&quot;</span></span
+                      >
+                    </li>
+                  </ul>
+                </section>
+                <div class="tsd-parameters">
+                  <h4 class="tsd-parameters-title">Parameters</h4>
+                  <ul class="tsd-parameter-list">
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">target</span>:
+                        <span class="tsd-signature-type">ShadowRoot</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">type</span>:
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span
+                        ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
+                        <span class="tsd-signature-type">ShadowRootEventMap</span><span class="tsd-signature-symbol"
+                          >[</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                        ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                        <span class="tsd-signature-symbol">=&gt;</span>
+                        <span class="tsd-signature-type">void</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">options</span>:
+                        <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">AddEventListenerOptions</span></span
+                      >
+                    </li>
+                  </ul>
+                </div>
+                <h4 class="tsd-returns-title">
+                  Returns
+                  <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                    >Disposer</a
+                  >
+                </h4>
+                <aside class="tsd-sources">
+                  <ul>
+                    <li>
+                      Defined in
+                      <a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
+                      >
+                    </li>
+                  </ul>
+                </aside>
+              </div>
+            </li>
+            <li class="">
+              <div class="tsd-signature tsd-anchor-link" id="listen-8">
+                <span class="tsd-kind-call-signature">listen</span><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-8">K</a>
+                <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
+                <span class="tsd-signature-type">WebSocketEventMap</span><span class="tsd-signature-symbol">&gt;</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">target</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">WebSocket</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
+                  class="tsd-signature-symbol"
+                  >,</span
+                ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
+                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">WebSocketEventMap</span
+                ><span class="tsd-signature-symbol">[</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
+                ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span>
+                <span class="tsd-signature-symbol">|</span>
+                <span class="tsd-signature-type">AddEventListenerOptions</span><span class="tsd-signature-symbol"
+                  >,</span
+                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                  >Disposer</a
+                ><a href="#listen-8" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </div>
+              <div class="tsd-description">
+                <section class="tsd-panel">
+                  <h4>Type Parameters</h4>
+                  <ul class="tsd-type-parameter-list">
+                    <li>
+                      <span id="listenk-8"
+                        ><span class="tsd-kind-type-parameter">K</span>
+                        <span class="tsd-signature-keyword">extends</span>
+                        <span class="tsd-signature-keyword">keyof</span>
+                        <span class="tsd-signature-type">WebSocketEventMap</span></span
+                      >
+                    </li>
+                  </ul>
+                </section>
+                <div class="tsd-parameters">
+                  <h4 class="tsd-parameters-title">Parameters</h4>
+                  <ul class="tsd-parameter-list">
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">target</span>:
+                        <span class="tsd-signature-type">WebSocket</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">type</span>:
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span
+                        ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
+                        <span class="tsd-signature-type">WebSocketEventMap</span><span class="tsd-signature-symbol"
+                          >[</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                        ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                        <span class="tsd-signature-symbol">=&gt;</span>
+                        <span class="tsd-signature-type">void</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">options</span>:
+                        <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">AddEventListenerOptions</span></span
+                      >
+                    </li>
+                  </ul>
+                </div>
+                <h4 class="tsd-returns-title">
+                  Returns
+                  <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                    >Disposer</a
+                  >
+                </h4>
+                <aside class="tsd-sources">
+                  <ul>
+                    <li>
+                      Defined in
+                      <a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
+                      >
+                    </li>
+                  </ul>
+                </aside>
+              </div>
+            </li>
+            <li class="">
+              <div class="tsd-signature tsd-anchor-link" id="listen-9">
+                <span class="tsd-kind-call-signature">listen</span><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk-9">K</a>
+                <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
+                <span class="tsd-signature-type">EventSourceEventMap</span><span class="tsd-signature-symbol">&gt;</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">target</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">EventSource</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">type</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a><span
+                  class="tsd-signature-symbol"
+                  >,</span
+                ><br>    <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span>
+                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">EventSourceEventMap</span
+                ><span class="tsd-signature-symbol">[</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">options</span
+                ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span>
+                <span class="tsd-signature-symbol">|</span>
+                <span class="tsd-signature-type">AddEventListenerOptions</span><span class="tsd-signature-symbol"
+                  >,</span
+                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                  >Disposer</a
+                ><a href="#listen-9" aria-label="Permalink" class="tsd-anchor-icon"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="../assets/icons.svg#icon-anchor"></use>
+                  </svg></a
+                >
+              </div>
+              <div class="tsd-description">
+                <section class="tsd-panel">
+                  <h4>Type Parameters</h4>
+                  <ul class="tsd-type-parameter-list">
+                    <li>
+                      <span id="listenk-9"
+                        ><span class="tsd-kind-type-parameter">K</span>
+                        <span class="tsd-signature-keyword">extends</span>
+                        <span class="tsd-signature-keyword">keyof</span>
+                        <span class="tsd-signature-type">EventSourceEventMap</span></span
+                      >
+                    </li>
+                  </ul>
+                </section>
+                <div class="tsd-parameters">
+                  <h4 class="tsd-parameters-title">Parameters</h4>
+                  <ul class="tsd-parameter-list">
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">target</span>:
+                        <span class="tsd-signature-type">EventSource</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">type</span>:
+                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span
+                        ><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span>
+                        <span class="tsd-signature-type">EventSourceEventMap</span><span class="tsd-signature-symbol"
+                          >[</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#listenk">K</a
+                        ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">)</span>
+                        <span class="tsd-signature-symbol">=&gt;</span>
+                        <span class="tsd-signature-type">void</span></span
+                      >
+                    </li>
+                    <li>
+                      <span
+                        ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">options</span>:
+                        <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">AddEventListenerOptions</span></span
+                      >
+                    </li>
+                  </ul>
+                </div>
+                <h4 class="tsd-returns-title">
+                  Returns
+                  <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
+                    >Disposer</a
+                  >
+                </h4>
+                <aside class="tsd-sources">
+                  <ul>
+                    <li>
+                      Defined in
+                      <a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
+                      >
+                    </li>
+                  </ul>
+                </aside>
+              </div>
+            </li>
+            <li class="">
+              <div class="tsd-signature tsd-anchor-link" id="listen-10">
                 <span class="tsd-kind-call-signature">listen</span
                 ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">target</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">EventTarget</span
@@ -646,18 +1188,13 @@
                 ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
                 <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
                   >Disposer</a
-                ><a href="#listen-5" aria-label="Permalink" class="tsd-anchor-icon"
+                ><a href="#listen-10" aria-label="Permalink" class="tsd-anchor-icon"
                   ><svg viewBox="0 0 24 24" aria-hidden="true">
                     <use href="../assets/icons.svg#icon-anchor"></use>
                   </svg></a
                 >
               </div>
               <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>
-                    Registers an event listener on a generic <code>EventTarget</code> and returns a removal disposer.
-                  </p>
-                </div>
                 <div class="tsd-parameters">
                   <h4 class="tsd-parameters-title">Parameters</h4>
                   <ul class="tsd-parameter-list">
@@ -699,8 +1236,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/listen.ts#L63"
-                        >src/listen.ts:63</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/listen.ts#L55"
+                        >src/listen.ts:55</a
                       >
                     </li>
                   </ul>

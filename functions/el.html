@@ -106,7 +106,10 @@
                     <code>0</code> is preserved), then applies deferred
                     <code>value</code> and <code>checked</code> so <code>&lt;select value&gt;</code>,
                     <code>&lt;input type=&quot;checkbox&quot; checked&gt;</code>, and
-                    <code>&lt;input type=&quot;range&quot; value max&gt;</code> initialize in the correct DOM order.
+                    <code>&lt;input type=&quot;range&quot; value max&gt;</code> initialize in the correct DOM order. In
+                    development builds,
+                    <code>attrs</code> rejects booleans on <code>aria-*</code> attributes (pass
+                    <code>&quot;true&quot;</code> / <code>&quot;false&quot;</code> strings instead).
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -178,8 +181,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/el.ts#L108"
-                        >src/el.ts:108</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/el.ts#L115"
+                        >src/el.ts:115</a
                       >
                     </li>
                   </ul>
@@ -285,8 +288,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/el.ts#L110"
-                        >src/el.ts:110</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/el.ts#L117"
+                        >src/el.ts:117</a
                       >
                     </li>
                   </ul>

@@ -114,8 +114,9 @@
                     <code>indeterminate</code>, as well as read-only form controls (<code
                       >bindProp(input, &quot;value&quot;, readonly$)</code
                     >,
-                    <code>bindProp(checkbox, &quot;checked&quot;, readonly$)</code>),
-                    <code>&lt;progress&gt;</code> (<code>value</code>), <code>&lt;option&gt;</code> (<code>value</code>
+                    <code>bindProp(checkbox, &quot;checked&quot;, readonly$)</code>), <code>&lt;option&gt;</code> (<code
+                      >value</code
+                    >
                     / <code>selected</code>), and <code>&lt;input type=&quot;radio&quot;&gt;</code> groups (<code
                       >checked</code
                     >). Equality skipping preserves caret position on read-only inputs and avoids redundant SSR
@@ -123,6 +124,11 @@
                   </p>
                   <p>Notes:</p>
                   <ul>
+                    <li>
+                      Use <a href="bindAttr.html" class="tsd-kind-function">bindAttr</a> when attribute presence
+                      matters. For example, <code>progress.value</code>
+                      reads as zero both at 0% and when the <code>value</code> attribute is absent.
+                    </li>
                     <li>
                       For relative URL properties (<code>a.href</code>, <code>img.src</code>, <code>iframe.src</code>),
                       DOM property getters return resolved absolute URLs; prefer
@@ -202,8 +208,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/bind.ts#L69"
-                        >src/bind.ts:69</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/bind.ts#L66"
+                        >src/bind.ts:66</a
                       >
                     </li>
                   </ul>

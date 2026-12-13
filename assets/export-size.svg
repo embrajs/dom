@@ -93,11 +93,11 @@
     <g transform="translate(0, 0)">
   <g class="stagger" style="animation-delay: 100ms">
     <text x="2" y="15" class="text">{ el, svg } (elements)</text>
-    <text x="315" y="34" class="text">500 B</text>
+    <text x="315" y="34" class="text">425 B</text>
 
     <svg width="300" x="0" y="25">
       <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
-      <svg width="45.248868778280546%">
+      <svg width="21.862139917695472%">
         <rect height="8" fill="#fb4a1b" rx="5" ry="5" x="0" y="0" class="progress" style="animation-delay: 400ms" />
       </svg>
     </svg>
@@ -107,11 +107,11 @@
 <g transform="translate(0, 40)">
   <g class="stagger" style="animation-delay: 250ms">
     <text x="2" y="15" class="text">{ bindText, bindProp, bindAttr, ... } (bindings)</text>
-    <text x="315" y="34" class="text">711 B</text>
+    <text x="315" y="34" class="text">615 B</text>
 
     <svg width="300" x="0" y="25">
       <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
-      <svg width="64.34389140271493%">
+      <svg width="31.635802469135804%">
         <rect height="8" fill="#fb4a1b" rx="5" ry="5" x="0" y="0" class="progress" style="animation-delay: 550ms" />
       </svg>
     </svg>
@@ -120,8 +120,8 @@
 
 <g transform="translate(0, 80)">
   <g class="stagger" style="animation-delay: 400ms">
-    <text x="2" y="15" class="text">{ view, mount, when, match, each, ... } (views)</text>
-    <text x="315" y="34" class="text">1.1 kB</text>
+    <text x="2" y="15" class="text">{ view, viewScope, cls, mount, when, match, each, ... } (views)</text>
+    <text x="315" y="34" class="text">1.94 kB</text>
 
     <svg width="300" x="0" y="25">
       <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
@@ -135,11 +135,11 @@
 <g transform="translate(0, 120)">
   <g class="stagger" style="animation-delay: 550ms">
     <text x="2" y="15" class="text">{ listen, trackFocus, trackSize, ... } (events)</text>
-    <text x="315" y="34" class="text">1.08 kB</text>
+    <text x="315" y="34" class="text">1.06 kB</text>
 
     <svg width="300" x="0" y="25">
       <rect rx="5" ry="5" x="0" y="0" width="300" height="8" fill="#fb4c1b37"></rect>
-      <svg width="97.91855203619909%">
+      <svg width="54.681069958847736%">
         <rect height="8" fill="#fb4a1b" rx="5" ry="5" x="0" y="0" class="progress" style="animation-delay: 850ms" />
       </svg>
     </svg>

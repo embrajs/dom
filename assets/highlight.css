@@ -21,14 +21,12 @@
   --dark-hl-9: #4ec9b0;
   --light-hl-10: #811f3f;
   --dark-hl-10: #d16969;
-  --light-hl-11: #000000ff;
-  --dark-hl-11: #d4d4d4;
+  --light-hl-11: #800000;
+  --dark-hl-11: #808080;
   --light-hl-12: #800000;
-  --dark-hl-12: #808080;
-  --light-hl-13: #800000;
-  --dark-hl-13: #569cd6;
-  --light-hl-14: #e50000;
-  --dark-hl-14: #9cdcfe;
+  --dark-hl-12: #569cd6;
+  --light-hl-13: #e50000;
+  --dark-hl-13: #9cdcfe;
   --light-code-background: #ffffff;
   --dark-code-background: #1e1e1e;
 }
@@ -49,7 +47,6 @@
     --hl-11: var(--light-hl-11);
     --hl-12: var(--light-hl-12);
     --hl-13: var(--light-hl-13);
-    --hl-14: var(--light-hl-14);
     --code-background: var(--light-code-background);
   }
 }
@@ -70,7 +67,6 @@
     --hl-11: var(--dark-hl-11);
     --hl-12: var(--dark-hl-12);
     --hl-13: var(--dark-hl-13);
-    --hl-14: var(--dark-hl-14);
     --code-background: var(--dark-code-background);
   }
 }
@@ -90,7 +86,6 @@
   --hl-11: var(--light-hl-11);
   --hl-12: var(--light-hl-12);
   --hl-13: var(--light-hl-13);
-  --hl-14: var(--light-hl-14);
   --code-background: var(--light-code-background);
 }
 
@@ -109,7 +104,6 @@
   --hl-11: var(--dark-hl-11);
   --hl-12: var(--dark-hl-12);
   --hl-13: var(--dark-hl-13);
-  --hl-14: var(--dark-hl-14);
   --code-background: var(--dark-code-background);
 }
 
@@ -154,9 +148,6 @@
 }
 .hl-13 {
   color: var(--hl-13);
-}
-.hl-14 {
-  color: var(--hl-14);
 }
 pre,
 code,

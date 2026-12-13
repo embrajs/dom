@@ -115,14 +115,16 @@
                   class="tsd-signature-symbol"
                   >)</span
                 > <span class="tsd-signature-symbol">=&gt;</span>
-                <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
-                  >BranchResult</a
-                ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">)</span
-                ><span class="tsd-signature-symbol">:</span>
+                <a href="../types/RowResult.html" class="tsd-signature-type tsd-kind-type-alias">RowResult</a><span
+                  class="tsd-signature-symbol"
+                  >,</span
+                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
                 <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a><span
                   class="tsd-signature-symbol"
                   >&lt;</span
-                ><span class="tsd-signature-type">DocumentFragment</span><span class="tsd-signature-symbol">&gt;</span
+                ><a href="../interfaces/DynamicFragment.html" class="tsd-signature-type tsd-kind-interface"
+                  >DynamicFragment</a
+                ><span class="tsd-signature-symbol">&gt;</span
                 ><a href="#each" aria-label="Permalink" class="tsd-anchor-icon"
                   ><svg viewBox="0 0 24 24" aria-hidden="true">
                     <use href="../assets/icons.svg#icon-anchor"></use>
@@ -143,6 +145,10 @@
                     <a href="../interfaces/ViewScope.html" class="tsd-kind-interface">ViewScope</a>. Reordering
                     connected sibling nodes uses native <code>parent.moveBefore</code> when available to preserve focus,
                     iframe, and Custom Element state, falling back to <code>cursor.before</code>.
+                  </p>
+                  <p>
+                    If iteration or rendering throws, new rows created during that update are disposed. Existing rows
+                    retain their identity and any item or index updates already delivered.
                   </p>
                   <p>
                     Note: For <code>ReactiveMap.$</code>, each iteration yields fresh <code>[key, value]</code> tuples;
@@ -231,8 +237,8 @@
                         ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">number</span
                         ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span>
                         <span class="tsd-signature-symbol">=&gt;</span>
-                        <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
-                          >BranchResult</a
+                        <a href="../types/RowResult.html" class="tsd-signature-type tsd-kind-type-alias"
+                          >RowResult</a
                         ></span
                       >
                       <div class="tsd-comment tsd-typography">
@@ -246,7 +252,9 @@
                 </div>
                 <h4 class="tsd-returns-title">
                   Returns <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a
-                  ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">DocumentFragment</span
+                  ><span class="tsd-signature-symbol">&lt;</span
+                  ><a href="../interfaces/DynamicFragment.html" class="tsd-signature-type tsd-kind-interface"
+                    >DynamicFragment</a
                   ><span class="tsd-signature-symbol">&gt;</span>
                 </h4>
                 <p>
@@ -258,8 +266,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/control-flow.ts#L229"
-                        >src/control-flow.ts:229</a
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/control-flow.ts#L224"
+                        >src/control-flow.ts:224</a
                       >
                     </li>
                   </ul>

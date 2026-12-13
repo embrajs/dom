@@ -99,6 +99,11 @@
                     subsequent updates diff in JS. Disposing only unsubscribes without reverting DOM.
                   </p>
                   <p>
+                    Use <code>bindAttr(progress, &quot;value&quot;, percent$)</code> for <code>&lt;progress&gt;</code>.
+                    Zero sets a determinate value and <code>null</code> removes the attribute for indeterminate
+                    progress.
+                  </p>
+                  <p>
                     In development builds, throws if a boolean is passed for an <code>aria-*</code> attribute (ARIA
                     attributes require <code>&quot;true&quot;</code> / <code>&quot;false&quot;</code> strings rather
                     than attribute removal).
@@ -154,7 +159,7 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/b439615ad61043be93aec7178cd01157d4bcc81a/src/bind.ts#L98"
+                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/bind.ts#L98"
                         >src/bind.ts:98</a
                       >
                     </li>
