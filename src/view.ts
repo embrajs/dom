@@ -324,14 +324,14 @@ export function view<T extends Node>(fn: (s: ViewScope) => T | View<T>, options?
 
 /**
  * Mounts a native `Node` (`HTMLElement`, `DocumentFragment`, `Text`, etc.) or {@link View}
- * into `host` (`Element`, `ShadowRoot`, `DocumentFragment`, or a connected `Comment` anchor)
+ * into `host` (`Element`, `ShadowRoot`, `DocumentFragment`, or a `Comment` anchor with a parent node)
  * and returns an idempotent `ManagedDisposer` that removes the mounted DOM and disposes the `View`.
  *
  * Works standalone (`const unmount = mount(document.body, App())`), with `using`, adopted by a
  * parent scope for portals (`s.use(mount(document.body, Dialog()))`), or directly as a React
  * `useEffect` cleanup (`useEffect(() => mount(ref.current!, App()), [])`).
  *
- * @param host - Target container (`Element` / `ShadowRoot` / `DocumentFragment`) or connected `Comment` anchor.
+ * @param host - Target container (`Element` / `ShadowRoot` / `DocumentFragment`) or a `Comment` anchor with a parent node.
  * @param target - A native `Node`, a {@link View}, or `null` / `undefined` / `false` (no-op).
  * @returns An idempotent `ManagedDisposer` that unmounts the DOM and disposes `target` if it is a {@link View}.
  *
