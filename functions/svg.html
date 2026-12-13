@@ -71,15 +71,17 @@
                 <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
                 <span class="tsd-signature-type">SVGElementTagNameMap</span><span class="tsd-signature-symbol"
                   >&gt;</span
-                ><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">h</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">tag</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                > <span class="tsd-kind-parameter">tag</span><span class="tsd-signature-symbol">:</span>
                 <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt">T</a><span
                   class="tsd-signature-symbol"
-                  >)</span
+                  >,</span
+                ><br>    <span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">children</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a href="../types/ElChild.html" class="tsd-signature-type tsd-kind-type-alias">ElChild</a><span
+                  class="tsd-signature-symbol"
+                  >[]</span
+                ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">)</span
                 ><span class="tsd-signature-symbol">:</span>
                 <a href="../types/SvgElementOf.html" class="tsd-signature-type tsd-kind-type-alias"
                   >SvgElementOf</a
@@ -95,18 +97,16 @@
               <div class="tsd-description">
                 <div class="tsd-comment tsd-typography">
                   <p>
-                    Creates a real native <code>SVGElement</code> in the SVG namespace (<code
-                      >http://www.w3.org/2000/svg</code
-                    >) bound to <code>h.scope</code> with zero extra builder closures.
+                    Creates a static native <code>SVGElement</code> in the
+                    <code>http://www.w3.org/2000/svg</code> namespace with zero reactivity, zero <code>Scope</code>, and
+                    zero <code>innerHTML</code>.
                   </p>
                   <p>
-                    Accepts the 5 special binding keys (<code>class</code>, <code>style</code>, <code>attrs</code>,
-                    <code>on</code>, <code>ref</code>) plus any SVG/DOM attribute directly at the top level via
-                    <code>setAttribute</code> / <code>removeAttribute</code> (exact attribute casing is preserved, e.g.
-                    <code>viewBox</code>, <code>d</code>, <code>cx</code>, <code>cy</code>, <code>r</code>,
-                    <code>fill</code>, <code>&quot;stroke-width&quot;</code>).
-                    <code>class</code> binds via <code>setAttribute(&quot;class&quot;, ...)</code> to avoid SVG's
-                    read-only <code>SVGAnimatedString</code>.
+                    Every key in <code>attrs</code> is applied via <code>setAttribute</code> /
+                    <code>removeAttribute</code> (<code>false</code>, <code>null</code>, and
+                    <code>undefined</code> are omitted; <code>true</code> sets <code>&quot;&quot;</code>; numbers
+                    convert to strings). Static <code>style</code> takes a CSS string; use
+                    <a href="bindStyle.html" class="tsd-kind-function">bindStyle</a> for typed reactive styles.
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -127,25 +127,29 @@
                   <ul class="tsd-parameter-list">
                     <li>
                       <span
-                        ><span class="tsd-kind-parameter">h</span>:
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a></span
-                      >
-                      <div class="tsd-comment tsd-typography">
-                        <p>
-                          Active <a href="../interfaces/H.html" class="tsd-kind-interface">H</a> builder whose
-                          <code>scope</code> owns all reactive bindings, listeners, and adopted child views.
-                        </p>
-                      </div>
-                    </li>
-                    <li>
-                      <span
                         ><span class="tsd-kind-parameter">tag</span>:
                         <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt">T</a></span
                       >
                       <div class="tsd-comment tsd-typography">
                         <p>
-                          Standard SVG tag name (with full <code>SVGElementTagNameMap</code> autocomplete and return
-                          type inference).
+                          Standard SVG tag name (e.g. <code>&quot;svg&quot;</code>, <code>&quot;path&quot;</code>,
+                          <code>&quot;circle&quot;</code>).
+                        </p>
+                      </div>
+                    </li>
+                    <li>
+                      <span
+                        ><span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">children</span>:
+                        <a href="../types/ElChild.html" class="tsd-signature-type tsd-kind-type-alias">ElChild</a><span
+                          class="tsd-signature-symbol"
+                          >[]</span
+                        ></span
+                      >
+                      <div class="tsd-comment tsd-typography">
+                        <p>
+                          Static child nodes, strings, numbers, or skipped falsy values (<code
+                            >null | undefined | false</code
+                          >).
                         </p>
                       </div>
                     </li>
@@ -159,7 +163,7 @@
                   ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt">T</a
                   ><span class="tsd-signature-symbol">&gt;</span>
                 </h4>
-                <p>A native <code>SVGElement</code> matching <code>tag</code>.</p>
+                <p>The created native <code>SVGElement</code> subtype.</p>
 
                 <div class="tsd-comment tsd-typography">
                   <div class="tsd-tag-example">
@@ -171,7 +175,7 @@
                       >
                     </h4>
                     <pre
-                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">writable</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/reactivity&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">svg</span><span class="hl-1">, </span><span class="hl-4">view</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-0">Dot</span><span class="hl-1"> = () </span><span class="hl-5">=&gt;</span><br/><span class="hl-1">  </span><span class="hl-0">view</span><span class="hl-1">((</span><span class="hl-4">h</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">r$</span><span class="hl-1"> = </span><span class="hl-0">writable</span><span class="hl-1">(</span><span class="hl-7">6</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-3">return</span><span class="hl-1"> </span><span class="hl-0">svg</span><span class="hl-1">(</span><span class="hl-4">h</span><span class="hl-1">, </span><span class="hl-2">&quot;svg&quot;</span><span class="hl-1">, { </span><span class="hl-4">viewBox:</span><span class="hl-1"> </span><span class="hl-2">&quot;0 0 24 24&quot;</span><span class="hl-1">, </span><span class="hl-4">width:</span><span class="hl-1"> </span><span class="hl-7">24</span><span class="hl-1">, </span><span class="hl-4">height:</span><span class="hl-1"> </span><span class="hl-7">24</span><span class="hl-1"> }, [</span><br/><span class="hl-1">      </span><span class="hl-0">svg</span><span class="hl-1">(</span><span class="hl-4">h</span><span class="hl-1">, </span><span class="hl-2">&quot;circle&quot;</span><span class="hl-1">, { </span><span class="hl-4">cx:</span><span class="hl-1"> </span><span class="hl-7">12</span><span class="hl-1">, </span><span class="hl-4">cy:</span><span class="hl-1"> </span><span class="hl-7">12</span><span class="hl-1">, </span><span class="hl-4">r:</span><span class="hl-1"> </span><span class="hl-4">r$</span><span class="hl-1">, </span><span class="hl-4">fill:</span><span class="hl-1"> </span><span class="hl-2">&quot;currentColor&quot;</span><span class="hl-1"> }),</span><br/><span class="hl-1">    ]);</span><br/><span class="hl-1">  });</span>
+                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">svg</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">icon</span><span class="hl-1"> = </span><span class="hl-0">svg</span><span class="hl-1">(</span><br/><span class="hl-1">  </span><span class="hl-2">&quot;svg&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">  { </span><span class="hl-4">viewBox:</span><span class="hl-1"> </span><span class="hl-2">&quot;0 0 24 24&quot;</span><span class="hl-1">, </span><span class="hl-4">class:</span><span class="hl-1"> </span><span class="hl-2">&quot;icon&quot;</span><span class="hl-1">, </span><span class="hl-2">&quot;aria-hidden&quot;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&quot;true&quot;</span><span class="hl-1"> },</span><br/><span class="hl-1">  </span><span class="hl-0">svg</span><span class="hl-1">(</span><span class="hl-2">&quot;path&quot;</span><span class="hl-1">, { </span><span class="hl-4">d:</span><span class="hl-1"> </span><span class="hl-2">&quot;M4 12h16&quot;</span><span class="hl-1">, </span><span class="hl-4">stroke:</span><span class="hl-1"> </span><span class="hl-2">&quot;currentColor&quot;</span><span class="hl-1">, </span><span class="hl-2">&quot;stroke-width&quot;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-7">2</span><span class="hl-1"> }),</span><br/><span class="hl-1">);</span>
 </code><button type="button">Copy</button></pre>
                   </div>
                 </div>
@@ -180,8 +184,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/svg.ts#L111"
-                        >svg.ts:111</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/el.ts#L193"
+                        >src/el.ts:193</a
                       >
                     </li>
                   </ul>
@@ -190,43 +194,27 @@
             </li>
             <li class="">
               <div class="tsd-signature tsd-anchor-link" id="svg-1">
-                <span class="tsd-kind-call-signature">svg</span><span class="tsd-signature-symbol">&lt;</span><br>    <a
-                  class="tsd-signature-type tsd-kind-type-parameter"
-                  href="#svgt-1"
-                  >T</a
-                > <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
-                <span class="tsd-signature-type">SVGElementTagNameMap</span><span class="tsd-signature-symbol">,</span>
-                <br>    <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgs">S</a>
-                <span class="tsd-signature-keyword">extends</span>
-                <a href="../types/SvgBindSpec.html" class="tsd-signature-type tsd-kind-type-alias">SvgBindSpec</a><span
-                  class="tsd-signature-symbol"
-                  >&lt;</span
-                ><a href="../types/SvgElementOf.html" class="tsd-signature-type tsd-kind-type-alias">SvgElementOf</a
-                ><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-1">T</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgs">S</a><span
-                  class="tsd-signature-symbol"
+                <span class="tsd-kind-call-signature">svg</span><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-1">T</a>
+                <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
+                <span class="tsd-signature-type">SVGElementTagNameMap</span><span class="tsd-signature-symbol"
                   >&gt;</span
-                ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">&gt;</span
-                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">h</span
+                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">tag</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                ><br>    <span class="tsd-kind-parameter">tag</span><span class="tsd-signature-symbol">:</span>
                 <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-1">T</a><span
                   class="tsd-signature-symbol"
                   >,</span
-                ><br>    <span class="tsd-kind-parameter">spec</span><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgs">S</a><span
+                ><br>    <span class="tsd-kind-parameter">attrs</span><span class="tsd-signature-symbol">:</span>
+                <a href="../types/SvgAttrs.html" class="tsd-signature-type tsd-kind-type-alias">SvgAttrs</a><span
                   class="tsd-signature-symbol"
                   >,</span
-                ><br>    <span class="tsd-kind-parameter">children</span><span class="tsd-signature-symbol">?:</span>
-                <a href="../types/Children.html" class="tsd-signature-type tsd-kind-type-alias">Children</a><span
+                ><br>    <span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">children</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a href="../types/ElChild.html" class="tsd-signature-type tsd-kind-type-alias">ElChild</a><span
                   class="tsd-signature-symbol"
-                  >,</span
-                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                  >[]</span
+                ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">)</span
+                ><span class="tsd-signature-symbol">:</span>
                 <a href="../types/SvgElementOf.html" class="tsd-signature-type tsd-kind-type-alias"
                   >SvgElementOf</a
                 ><span class="tsd-signature-symbol">&lt;</span
@@ -240,7 +228,7 @@
               </div>
               <div class="tsd-description">
                 <div class="tsd-comment tsd-typography">
-                  <p>Creates a real <code>SVGElement</code> with static/reactive bindings and optional children.</p>
+                  <p>Creates a static native <code>SVGElement</code> with SVG attributes and optional children.</p>
                 </div>
                 <section class="tsd-panel">
                   <h4>Type Parameters</h4>
@@ -253,35 +241,11 @@
                         <span class="tsd-signature-type">SVGElementTagNameMap</span></span
                       >
                     </li>
-                    <li>
-                      <span id="svgs"
-                        ><span class="tsd-kind-type-parameter">S</span>
-                        <span class="tsd-signature-keyword">extends</span>
-                        <a href="../types/SvgBindSpec.html" class="tsd-signature-type tsd-kind-type-alias"
-                          >SvgBindSpec</a
-                        ><span class="tsd-signature-symbol">&lt;</span
-                        ><a href="../types/SvgElementOf.html" class="tsd-signature-type tsd-kind-type-alias"
-                          >SvgElementOf</a
-                        ><span class="tsd-signature-symbol">&lt;</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-1">T</a
-                        ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgs">S</a><span
-                          class="tsd-signature-symbol"
-                          >&gt;</span
-                        ></span
-                      >
-                    </li>
                   </ul>
                 </section>
                 <div class="tsd-parameters">
                   <h4 class="tsd-parameters-title">Parameters</h4>
                   <ul class="tsd-parameter-list">
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">h</span>:
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a></span
-                      >
-                    </li>
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">tag</span>:
@@ -290,15 +254,18 @@
                     </li>
                     <li>
                       <span
-                        ><span class="tsd-kind-parameter">spec</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgs">S</a></span
+                        ><span class="tsd-kind-parameter">attrs</span>:
+                        <a href="../types/SvgAttrs.html" class="tsd-signature-type tsd-kind-type-alias"
+                          >SvgAttrs</a
+                        ></span
                       >
                     </li>
                     <li>
                       <span
-                        ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">children</span>:
-                        <a href="../types/Children.html" class="tsd-signature-type tsd-kind-type-alias"
-                          >Children</a
+                        ><span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">children</span>:
+                        <a href="../types/ElChild.html" class="tsd-signature-type tsd-kind-type-alias">ElChild</a><span
+                          class="tsd-signature-symbol"
+                          >[]</span
                         ></span
                       >
                     </li>
@@ -317,103 +284,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/svg.ts#L113"
-                        >svg.ts:113</a
-                      >
-                    </li>
-                  </ul>
-                </aside>
-              </div>
-            </li>
-            <li class="">
-              <div class="tsd-signature tsd-anchor-link" id="svg-2">
-                <span class="tsd-kind-call-signature">svg</span><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-2">T</a>
-                <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-keyword">keyof</span>
-                <span class="tsd-signature-type">SVGElementTagNameMap</span><span class="tsd-signature-symbol"
-                  >&gt;</span
-                ><span class="tsd-signature-symbol">(</span><br>    <span class="tsd-kind-parameter">h</span
-                ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                ><br>    <span class="tsd-kind-parameter">tag</span><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-2">T</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                ><br>    <span class="tsd-kind-parameter">children</span><span class="tsd-signature-symbol">:</span>
-                <a href="../types/Children.html" class="tsd-signature-type tsd-kind-type-alias">Children</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                ><br><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
-                <a href="../types/SvgElementOf.html" class="tsd-signature-type tsd-kind-type-alias"
-                  >SvgElementOf</a
-                ><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-2">T</a
-                ><span class="tsd-signature-symbol">&gt;</span
-                ><a href="#svg-2" aria-label="Permalink" class="tsd-anchor-icon"
-                  ><svg viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="../assets/icons.svg#icon-anchor"></use>
-                  </svg></a
-                >
-              </div>
-              <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>Creates a real <code>SVGElement</code> with children and no bindings spec.</p>
-                </div>
-                <section class="tsd-panel">
-                  <h4>Type Parameters</h4>
-                  <ul class="tsd-type-parameter-list">
-                    <li>
-                      <span id="svgt-2"
-                        ><span class="tsd-kind-type-parameter">T</span>
-                        <span class="tsd-signature-keyword">extends</span>
-                        <span class="tsd-signature-keyword">keyof</span>
-                        <span class="tsd-signature-type">SVGElementTagNameMap</span></span
-                      >
-                    </li>
-                  </ul>
-                </section>
-                <div class="tsd-parameters">
-                  <h4 class="tsd-parameters-title">Parameters</h4>
-                  <ul class="tsd-parameter-list">
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">h</span>:
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a></span
-                      >
-                    </li>
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">tag</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-2">T</a></span
-                      >
-                    </li>
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">children</span>:
-                        <a href="../types/Children.html" class="tsd-signature-type tsd-kind-type-alias"
-                          >Children</a
-                        ></span
-                      >
-                    </li>
-                  </ul>
-                </div>
-                <h4 class="tsd-returns-title">
-                  Returns
-                  <a href="../types/SvgElementOf.html" class="tsd-signature-type tsd-kind-type-alias"
-                    >SvgElementOf</a
-                  ><span class="tsd-signature-symbol">&lt;</span
-                  ><a class="tsd-signature-type tsd-kind-type-parameter" href="#svgt-2">T</a
-                  ><span class="tsd-signature-symbol">&gt;</span>
-                </h4>
-                <aside class="tsd-sources">
-                  <ul>
-                    <li>
-                      Defined in
-                      <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/svg.ts#L120"
-                        >svg.ts:120</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/el.ts#L195"
+                        >src/el.ts:195</a
                       >
                     </li>
                   </ul>

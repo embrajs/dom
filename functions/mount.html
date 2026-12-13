@@ -89,19 +89,16 @@
                   <p>
                     Mounts a native <code>Node</code> (<code>HTMLElement</code>, <code>DocumentFragment</code>,
                     <code>Text</code>, etc.) or <a href="../interfaces/View.html" class="tsd-kind-interface">View</a>
-                    into <code>host</code> (<code>Element</code>, <code>DocumentFragment</code>, or a
-                    <code>Comment</code> anchor) and returns an idempotent
-                    <code>ManagedDisposer</code> (supporting <code>using</code>, <code>.dispose()</code>, and
-                    auto-detachment from parent scopes) that removes the mounted DOM node(s) and disposes the
-                    <code>View</code> (if applicable).
+                    into <code>host</code> (<code>Element</code>, <code>ShadowRoot</code>,
+                    <code>DocumentFragment</code>, or a connected <code>Comment</code> anchor) and returns an idempotent
+                    <code>ManagedDisposer</code> that removes the mounted DOM and disposes the <code>View</code>.
                   </p>
                   <p>
-                    Works standalone (<code>const unmount = mount(document.body, App())</code>), with <code>using</code>
-                    (<code>using _ = mount(document.body, Dialog())</code>), adopted by a parent scope for portals (<code
-                      >h.scope.use(mount(document.body, Dialog()))</code
-                    >), or directly as a React <code>useEffect</code> callback (<code
-                      >useEffect(() =&gt; mount(ref.current!, App()), [])</code
-                    >).
+                    Works standalone (<code>const unmount = mount(document.body, App())</code>), with
+                    <code>using</code>, adopted by a parent scope for portals (<code
+                      >s.use(mount(document.body, Dialog()))</code
+                    >), or directly as a React
+                    <code>useEffect</code> cleanup (<code>useEffect(() =&gt; mount(ref.current!, App()), [])</code>).
                   </p>
                 </div>
                 <div class="tsd-parameters">
@@ -116,8 +113,8 @@
                       >
                       <div class="tsd-comment tsd-typography">
                         <p>
-                          Target container (<code>Element</code> / <code>DocumentFragment</code>) or
-                          <code>Comment</code> anchor (inserts before anchor).
+                          Target container (<code>Element</code> / <code>ShadowRoot</code> /
+                          <code>DocumentFragment</code>) or connected <code>Comment</code> anchor.
                         </p>
                       </div>
                     </li>
@@ -148,28 +145,13 @@
                   An idempotent <code>ManagedDisposer</code> that unmounts the DOM and disposes <code>target</code> if
                   it is a <a href="../interfaces/View.html" class="tsd-kind-interface">View</a>.
                 </p>
-
-                <div class="tsd-comment tsd-typography">
-                  <div class="tsd-tag-example">
-                    <h4 class="tsd-anchor-link" id="example">
-                      Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"
-                        ><svg viewBox="0 0 24 24" aria-hidden="true">
-                          <use href="../assets/icons.svg#icon-anchor"></use>
-                        </svg></a
-                      >
-                    </h4>
-                    <pre
-                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">writable</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/reactivity&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">mount</span><span class="hl-1">, </span><span class="hl-4">view</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-0">Counter</span><span class="hl-1"> = () </span><span class="hl-5">=&gt;</span><br/><span class="hl-1">  </span><span class="hl-0">view</span><span class="hl-1">((</span><span class="hl-4">h</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">count$</span><span class="hl-1"> = </span><span class="hl-0">writable</span><span class="hl-1">(</span><span class="hl-7">0</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-3">return</span><span class="hl-1"> </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;div&quot;</span><span class="hl-1">, { </span><span class="hl-4">class:</span><span class="hl-1"> </span><span class="hl-2">&quot;counter&quot;</span><span class="hl-1"> }, [</span><br/><span class="hl-1">      </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;span&quot;</span><span class="hl-1">, [</span><span class="hl-2">&quot;Count: &quot;</span><span class="hl-1">, </span><span class="hl-4">count$</span><span class="hl-1">]),</span><br/><span class="hl-1">      </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;button&quot;</span><span class="hl-1">, { </span><span class="hl-4">on:</span><span class="hl-1"> { </span><span class="hl-0">click</span><span class="hl-4">:</span><span class="hl-1"> () </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">count$</span><span class="hl-1">.</span><span class="hl-0">update</span><span class="hl-1">((</span><span class="hl-4">n</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">n</span><span class="hl-1"> + </span><span class="hl-7">1</span><span class="hl-1">) } }, </span><span class="hl-2">&quot;+1&quot;</span><span class="hl-1">),</span><br/><span class="hl-1">    ]);</span><br/><span class="hl-1">  });</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">unmount</span><span class="hl-1"> = </span><span class="hl-0">mount</span><span class="hl-1">(</span><span class="hl-4">document</span><span class="hl-1">.</span><span class="hl-4">body</span><span class="hl-1">, </span><span class="hl-0">Counter</span><span class="hl-1">());</span><br/><span class="hl-0">unmount</span><span class="hl-1">();</span>
-</code><button type="button">Copy</button></pre>
-                  </div>
-                </div>
                 <aside class="tsd-sources">
                   <ul>
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/mount.ts#L40"
-                        >mount.ts:40</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/view.ts#L208"
+                        >src/view.ts:208</a
                       >
                     </li>
                   </ul>

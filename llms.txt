@@ -2,186 +2,224 @@
 
 For exact TypeScript signatures and JSDoc, read `node_modules/@embra/dom/dist/index.d.mts`.
 
-**Not provided** (do not invent or assume): no virtual DOM, no JSX or custom compiler, no `LiveNode` wrapper (every `h(...)` returns a native `HTMLElement`), no `() => T` reactive prop thunks (derive explicitly with `derived()` / `computed()`), no implicit `number -> px` CSS conversion (pass CSS strings), no implicit global `currentScope` stack, no top-down `scope` drilling across components.
+**Not provided** (do not invent or assume): no virtual DOM, no JSX or custom compiler, no `createH` / `h(...)` / `ref` / `MaybeReadable` DSL, no `() => T` reactive binding thunks (derive explicitly with `derived()` / `computed()`), no implicit `number -> px` CSS conversion (pass CSS strings), no implicit global `currentScope` stack, no top-down `scope` drilling across components, no `innerHTML` / `outerHTML`.
 
-## 1. Mental Model, Components & Mounting (`view` / `createH` / `mount`)
+## 1. Export Overview (4 Modules, 21 Value Exports)
 
-- **`view((h) => el, options?)` (default)**: builds a self-owning `View` (`{ el, dispose }`) backed by an internal `@embra/disposable` `Scope` (`h.scope`; optional `ScopeOptions` like `{ name: "Counter" }` for leak reports). Keep **all** component setup inside `view((h) => { ... })` (`const Comp = (props) => view((h) => { ... })`)—do not put setup logic before `view(...)`, so every signal, child `View`, and resource stays inside one scope and `try/catch` cleanup boundary.
-- **`Writable<T>` + `withSetter()` (decoupled state contracts)**: controlled components declare only the `Readable<T>` / `Writable<T>` they care about (prefer a single `Writable<T>` over `value` + `onChange` pairs). Callers adapt their own state—converting units, projecting object fields, or clamping/validating writes—at the boundary via `withSetter(derived(...), ...)` with no duplicate state or sync effects.
-- **`createH(this.#s)` (imperative `class` widgets)**: use when a widget must expose instance methods/getters alongside `View` (e.g. uncontrolled inputs exposing `.value` / `.reset()`, editors, split panes, canvas stages). The `class` owns `readonly #s = scope()`, exposes `readonly dispose = this.#s.dispose`, and creates a local `const h = createH(this.#s)` to build its DOM. Never pass a parent component's `Scope` into a child component—compose child `View`s instead.
-- **Automatic child `View` adoption**: `h(...)`, `view`/`when`/`match`/`each`, and `mount(host, view)` adopt and dispose child `View`s automatically (do not double-register a child `View` with both `h.scope.use(child)` and `h("div", [child])`).
-- **`mount(host, target)` (decoupled mounting)**: inserts a `View`, raw `Node`, or falsy target into an `Element` / `DocumentFragment` / `Comment` anchor and returns the single idempotent `unmount` (`ManagedDisposer`, supports `using`, React `useEffect(() => mount(ref.current!, App()), [])`, and auto-detaches from parent scopes on early unmount). Never register `mount(host, root)` back onto the same scope that created `root`; only register `mount(host, childView)` on a parent scope when mounting an independent child `View` (e.g. a portal `h.scope.use(mount(document.body, Dialog()))`).
+| Module                   | Exports                                                                                                     | Runtime Peer Deps (Prod)                                                                 |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Elements**             | `el`, `svg`                                                                                                 | None                                                                                     |
+| **Bindings**             | `bindText`, `bindProp`, `bindAttr`, `bindStyle`, `bindClass`, `bindClassToggle`, `bindValue`, `bindChecked` | None                                                                                     |
+| **Views & Control Flow** | `isView` / `view`, `mount` / `when`, `match`, `each`                                                        | None (`isView`) / `@embra/disposable` (`view`, `mount`) / both (`when`, `match`, `each`) |
+| **Events & Observers**   | `listen`, `trackFocus`, `trackSize`, `trackPointerDrag`, `trackDragOver`                                    | None                                                                                     |
+
+## 2. Static Elements (`el` / `svg`)
+
+`el` and `svg` construct native DOM nodes with zero `Scope`, zero reactivity, and zero `innerHTML`:
+
+- **`el(tag, props?, ...children)`**: returns the exact `HTMLElementTagNameMap[T]` subtype (or `HTMLElement` for hyphenated custom elements).
+  - Accepts static `className`, `style` (explicit CSS strings & `--custom-properties`), `attrs` (`setAttribute` / `removeAttribute`), and any writable DOM property of `T` (excluding unsafe sinks like `innerHTML`, inline `on*`, and `aria*`).
+  - Applies regular `props` (excluding `value`/`checked`) -> appends children (`null | undefined | false` skipped; `0` preserved; arrays, `View`, and `Readable` rejected) -> applies deferred `value` and `checked` so `<select value>`, `<select multiple>`, `{ checked: true, type: "checkbox" }`, and `<input type="range" value max>` work regardless of key order.
+- **`svg(tag, attrs?, ...children)`**: creates a native `SVGElement` in the SVG namespace. Every key in `attrs` goes straight to `setAttribute` / `removeAttribute` (`class` for classes, CSS string for static `style`; use `bindStyle` for typed styles).
+
+```ts
+import { el, svg } from "@embra/dom";
+
+const icon = svg("svg", { viewBox: "0 0 24 24", class: "icon" }, svg("path", { d: "M4 12h16" }));
+const card = el("section", { className: "card", attrs: { "data-id": 1 } }, icon, el("h2", "Title"), false && el("p"));
+```
+
+## 3. Fine-Grained Bindings (All `bind*`, `fn(nativeTarget, ...) => Disposer`)
+
+Every binding operates directly on an existing native DOM node (pure JS `el()`, SSR / Astro / `<template>` HTML, or Shadow DOM) and returns a `Disposer`. **Disposing only unsubscribes and removes listeners—it never reverts the current DOM value.**
+
+- **`bindText(node, value$)`**: binds `node.textContent` (`Element` or `Text`; `null`/`undefined` -> `""`, numbers stringify). Reads once at setup to skip matching SSR writes. In dev, throws if `Element` has multiple or non-text children (bind a dedicated `document.createTextNode("")` inside mixed containers).
+- **`bindProp(el, key, value$)`**: binds any writable DOM property (`disabled`, `hidden`, `open`, `tabIndex`, `indeterminate`, etc.) with `el[key] !== v` guard. **Use `bindProp` for one-way / read-only `Readable` form values (`bindProp(input, "value", ro$)`), `<progress>` (`value`), `<option>` (`value` / `selected`), and `<input type="radio">` groups (`checked`).** Prefer `bindAttr` for relative URL attributes (`a.href`, `img.src`, `iframe.src`).
+- **`bindAttr(el, name, value$)`**: binds HTML or SVG attributes (`false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify). Reads `getAttribute` once at setup to skip matching SSR writes. In dev, rejects booleans on `aria-*` attributes (pass `"true"` / `"false"`).
+- **`bindStyle(el, prop, value$)`**: binds one camelCase CSS property or `--custom-property` on `HTMLElement | SVGElement` (CSS strings only; `null`/`undefined`/`""` clears, calling `removeProperty` for `--*`).
+- **`bindClass(el, tokens$)`**: incrementally diffs whitespace-separated class tokens on `el.classList` without disturbing static SSR/Tailwind classes (HTML & SVG). Managed tokens must not overlap static classes or other class bindings.
+- **`bindClassToggle(el, token, active$)`**: toggles one token (zero-alloc fast path) or whitespace-separated Tailwind utility group (pre-split once at setup) on `el.classList` (HTML & SVG). Non-overlapping token contract applies.
+- **`bindValue(el, value$)`**: **strictly `Writable<string, string>`** two-way controlled binding on `<input>`, `<textarea>`, or `<select>` (`{ sync: true }`, caret preservation, IME `compositionstart`/`compositionend` on text controls, `"change"` on `<select>`, immediate `withSetter` snap-back). For read-only `Readable<string>` form inputs, use `bindProp(el, "value", ro$)`.
+- **`bindChecked(el, checked$)`**: **strictly `Writable<boolean, boolean>`** two-way controlled binding on checkbox `<input>` (`{ sync: true }` + `withSetter` snap-back). For read-only `Readable<boolean>` or `<input type="radio">` groups, use `bindProp(el, "checked", ro$)`.
+
+## 4. Views, Control Flow & Mounting (`view` / `when` / `match` / `each` / `mount` / `isView`)
+
+- **`view((s) => root, options?)`**: builds a self-owning `View<T>` (`{ el, dispose }`) backed by a `ViewScope` (`s`, which extends `@embra/disposable` `Scope` and hides `dispose()`/`flush()` at compile time). If `fn` throws, already-registered resources on `s` are disposed automatically.
+  - **`s.view(child)`**: adopts a child `View` (`Child()`, `when(...)`, `match(...)`, `each(...)`) onto `s` and returns its native `child.el` directly for inline insertion into `el(...)`. Accepts `null | undefined | false` (returns `null`, skipped by `el()`).
+  - **`s.use(resource)` / `s.useAll([...])`**: registers `Disposer`s (`bind*`, `listen`, `track*`) or stateful `class` widgets (`const box = s.use(new SearchBox())` to keep method access and insert `box.el`).
+- **`when(source$, (s, value$) => ..., fallback?)`**: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` count as present); pushes updates into narrowed `value$` without rebuilding DOM. Always tears down the old branch before constructing the new branch.
+- **`match`** (2 overloads, both nullable—`null`/`undefined` clears the branch):
+  - `match(key$, cases)`: matches primitive `string | number | null | undefined` keys (`(s) => BranchResult`).
+  - `match(source$, key, cases)`: switches on discriminant property `key` on `NonNullable<T>`, auto-narrowing `value$` per case and updating same-key values in place (`(s, value$) => BranchResult`). For nested discriminants, project into a flat tagged object via `derived()` and use overload 2.
+- **`each(source$, keyFn, (s, item$, index$) => ...)`**: accepts any `Readable<Iterable<T>>`—pass arrays directly, and pass **`collection.$`** for `ReactiveList`, `ReactiveSet`, and `ReactiveMap`. Reuses per-key DOM and row scopes; uses native `parent.moveBefore` on connected same-parent reorders when supported. Do not return a top-level control-flow `View` from `each`—wrap it in a static root element (`el("li", s.view(...))`).
+- **`mount(host, target)`**: mounts a `View`, `Node`, or falsy target into `Element | ShadowRoot | DocumentFragment | Comment` and returns an idempotent `ManagedDisposer` (supports `using`, portals `s.use(mount(document.body, Dialog()))`, and React `useEffect(() => mount(ref.current!, App()), [])`). Control-flow `View`s clean up dynamically without pinning initial nodes.
+- **`isView(value)`**: runtime type guard for `View<Node>`.
 
 ```ts
 import { scope } from "@embra/disposable";
-import { derived, type Writable, withSetter, writable } from "@embra/reactivity";
-import { createH, mount, type View, view } from "@embra/dom";
+import { derived, reactiveList, withSetter, writable } from "@embra/reactivity";
+import {
+  bindClassToggle,
+  bindText,
+  bindValue,
+  each,
+  el,
+  listen,
+  match,
+  mount,
+  type View,
+  view,
+  when,
+} from "@embra/dom";
 
-// ✅ Default: controlled component declares only the Writable<number> (0..100) it cares about
-const PercentSlider = (percent$: Writable<number>) =>
-  view((h) => {
-    const input$ = withSetter(derived(percent$, String), (v: string) => percent$.set(Number(v)));
-
-    return h("label", { class: "percent-slider" }, [
-      h("input", { type: "range", min: "0", max: "100", value: input$ }),
-      h("span", [derived(percent$, (p) => `${p}%`)]),
-    ]);
-  });
-
-// ✅ Imperative / uncontrolled widget class with createH(this.#s)
 class SearchBox implements View<HTMLDivElement> {
   readonly #s = scope({ name: "SearchBox" });
   readonly #input: HTMLInputElement;
   readonly el: HTMLDivElement;
   readonly dispose = this.#s.dispose;
 
-  constructor(defaultValue = "") {
-    const h = createH(this.#s);
-    this.#input = h("input", { type: "search", value: defaultValue });
-    this.el = h("div", { class: "search-box" }, [this.#input]);
-  }
-
-  get value() {
-    return this.#input.value;
+  constructor(query$: ReturnType<typeof writable<string>>) {
+    this.#input = el("input", { type: "search" });
+    this.el = el("div", { className: "search-box" }, this.#input);
+    this.#s.use(bindValue(this.#input, query$));
   }
 
   reset() {
     this.#input.value = "";
-    this.#input.focus();
+    this.#input.dispatchEvent(new Event("input"));
   }
 }
 
-// ✅ Caller keeps opacity$ (0..1) and bridges unit + clamp via withSetter
 const App = () =>
-  view((h) => {
-    const opacity$ = writable(0.8);
-    const percent$ = withSetter(
-      derived(opacity$, (o) => Math.round(o * 100)),
-      (p: number) => opacity$.set(Math.min(1, Math.max(0, p / 100))),
-    );
-    const search = new SearchBox();
+  view((s) => {
+    const query$ = writable("");
+    const tab$ = writable<"list" | "empty" | null>("list");
+    const todos = s.use(reactiveList([{ id: "1", title: "Alpha" }]));
+    const digitsRaw$ = writable("10");
+    const digits$ = withSetter(digitsRaw$, (v: string) => digitsRaw$.set(v.replace(/\D/g, "")));
 
-    return h("main", [
-      search,
-      h("button", { on: { click: () => search.reset() } }, "Clear"),
-      PercentSlider(percent$),
-      h("div", { class: "preview", style: { opacity: derived(opacity$, String) } }, "Preview"),
+    const box = s.use(new SearchBox(query$));
+    const digitsInput = el("input", { type: "text" });
+    const clearBtn = el("button", "Clear");
+    const countText = document.createTextNode("");
+
+    s.useAll([
+      bindValue(digitsInput, digits$),
+      bindText(
+        countText,
+        derived(todos.$, (l) => `${l.length} items`),
+      ),
+      listen(clearBtn, "click", () => box.reset()),
     ]);
+
+    return el(
+      "main",
+      box.el,
+      clearBtn,
+      digitsInput,
+      el("p", "Total: ", countText),
+      s.view(
+        match(tab$, {
+          list: (ms) =>
+            el(
+              "ul",
+              ms.view(
+                each(
+                  todos.$,
+                  (t) => t.id,
+                  (rs, todo$, idx$) => {
+                    const li = el("li");
+                    rs.useAll([
+                      bindText(
+                        li,
+                        derived([todo$, idx$], (t, i) => `${i + 1}. ${t.title}`),
+                      ),
+                      bindClassToggle(
+                        li,
+                        "bg-blue-500 text-white",
+                        derived(idx$, (i) => i === 0),
+                      ),
+                    ]);
+                    return li;
+                  },
+                ),
+              ),
+            ),
+          empty: () => el("p", "Empty"),
+        }),
+      ),
+      s.view(
+        when(query$, (_, q$) => {
+          return view((ws) => {
+            const p = el("p");
+            ws.use(bindText(p, q$));
+            return p;
+          });
+        }),
+      ),
+    );
   });
 
 const unmount = mount(document.body, App());
 unmount();
 ```
 
-## 2. Elements, SVG, Bindings & Events (`h` / `svg` / `listen`)
+## 5. Events & Native Observers (`listen` / `track*`)
 
-`h(tag, spec?, children?)` accepts any standard HTML tag (with full `HTMLElementTagNameMap` autocomplete and return type inference) or hyphenated custom element tag (e.g. `"my-widget"`), and returns a native `HTMLElement` directly. For SVG elements, use the stateless top-level **`svg(h, tag, spec?, children?)`** helper: it creates native `SVGElement`s in the SVG namespace bound to `h.scope` with zero extra builder closures, accepts `SVGElementTagNameMap` tags, binds `class` via `setAttribute("class", ...)`, and writes any other top-level key directly via `setAttribute` / `removeAttribute` preserving exact SVG casing (`viewBox`, `d`, `cx`, `cy`, `r`, `fill`, `"stroke-width"`, etc.). `children` accepts a single child or arbitrarily nested static arrays (ignoring `null`/`undefined`/`false`, never nested `Readable`). Use `source$.subscribe(...)` directly when syncing reactive state onto pre-existing DOM nodes like `document.body`.
+All return a `Disposer` and have zero peer runtime dependencies:
 
-Every binding option accepts a static value or a `Readable<T>` (never a `() => T` thunk, and never a `Readable` nested inside another `Readable`):
+- **`listen(target, type, fn, opts?)`**: typed `addEventListener` / `removeEventListener` cleanup for `Window`, `Document`, `HTMLElement`, `SVGElement`, `MediaQueryList`, or `EventTarget`.
+- **`trackFocus(el, onChange)`**: flicker-free subtree focus tracking (including Shadow DOM).
+- **`trackSize(el, onResize, opts?)`**: shared per-`box` `ResizeObserver` forwarding native `ResizeObserverEntry`.
+- **`trackPointerDrag(el, { onStart?, onMove, onEnd? })`**: element-scoped pointer drag tracking with `setPointerCapture` (`window` fallback), `pointerId`/`buttons` checks, and automatic teardown.
+- **`trackDragOver(target, { onEnter?, onOver?, onLeave?, onDrop? })`**: nested-safe HTML5 drag-and-drop enter/leave depth counter.
 
-- `class`: sets `el.className` from strings, falsy values (`false`/`null`/`undefined`), boolean token maps (`{ active: active$ }`), and arbitrarily nested arrays (`["btn px-3", variant$, { active: active$ }]`). Static structures may mix single-level `Readable`s anywhere; `Readable<ClassValue>` must return plain values.
-- `style`: camelCase CSS properties (`backgroundColor`) or `--custom-properties`, as a per-property map or a `Readable` style map. Explicit CSS strings (`"12px"`, `"50%"`, `"0.5"`), or `null`/`undefined`/`""` to remove.
-- `attrs`: per-attribute map or `Readable` attribute map for HTML attributes (`data-*`, `aria-*`, `role`, etc.; `false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify).
-- **DOM properties (top-level)**: any writable DOM property of the inferred tag (`id`, `disabled`, `type`, `placeholder`, `href`, `tabIndex`, `hidden`, `indeterminate`, `value`, `checked`, etc.) binds directly on `spec`. On `<input>`, `<textarea>`, and `<select>`, static `value`/`checked` initializes an uncontrolled control; `Readable` binds one-way (`{ sync: true }`); `Writable` (including `withSetter()`) enables synchronous two-way sync with IME handling and custom-setter snap-back (applied after children and other props so `<select>` and `type="checkbox"` work regardless of key order).
-- `on`: standard DOM event listeners cleaned up on disposal.
-- `ref`: synchronous `(el) => DisposableLike | DisposableLike[] | void` callback run after bindings and children are attached; any returned cleanup(s) register on `h.scope` automatically. Prefer `ref` for element-scoped setup (`listen(...)`, `ResizeObserver`, canvas, third-party widgets) so the DOM tree stays intact and branch cleanups stay bound to `h.scope`.
-- `listen(target, type, fn, opts?)`: standalone helper returning a `Disposer` for `window`, `document`, or optioned element listeners (`passive`, `capture`, `once`). Return directly from `ref` for element-scoped listeners, or register via `h.scope.use(listen(...))` (or a standalone `scope()`) for cross-element or non-DOM listeners.
-- **Native DOM tracking helpers (tree-shakeable `listen` siblings)**:
-  - `trackFocus(el, onChange)`: tracks subtree focus (including Shadow DOM) without child-to-child or same-turn blur/focus flickers; returns `Disposer`.
-  - `trackSize(el, onResize, opts?)`: observes element size via a shared `ResizeObserver` bucketed per `box` option, forwarding native `ResizeObserverEntry` with zero wrapper allocations; returns idempotent `Disposer`.
-  - `trackPointerDrag(el, { onStart?, onMove, onEnd? })`: element-scoped pointer drag tracking from `pointerdown` (`onStart` returns `false` to reject; `setPointerCapture` with `window` fallback, `pointerId` & `buttons` checks, auto-ends on `pointerup`/`pointercancel`/`lostpointercapture`); returns a single `Disposer` for `ref` without mutating outer scopes.
-  - `trackDragOver(target, { onEnter?, onOver?, onLeave?, onDrop? })`: tracks nested-safe HTML5 DnD boundaries (`0 -> 1` enter, `1 -> 0` leave, resets on `drop`/`dragend`; auto-calls `preventDefault` on `dragover` when `onDrop` is set without `onOver`); returns `Disposer`.
+## 6. SSR / Progressive Enhancement & Web Components
 
 ```ts
-import { derived, withSetter, writable } from "@embra/reactivity";
-import { listen, mount, view } from "@embra/dom";
+// SSR / Astro / <template>: bind directly to existing HTML without rebuilding DOM
+import { scope } from "@embra/disposable";
+import { writable } from "@embra/reactivity";
+import { bindClassToggle, bindText, listen } from "@embra/dom";
 
-// ✅ Good: explicit Readable values, CSS strings, element-scoped listen() in ref, and decoupled mount()
-const DigitsField = () =>
-  view((h) => {
-    const raw$ = writable("10");
-    const digits$ = withSetter(raw$, (v: string) => raw$.set(v.replace(/\D/g, "")));
+const btn = document.querySelector<HTMLButtonElement>("#counter")!;
+const count$ = writable(Number(btn.textContent));
+const stop = scope([
+  bindText(btn, count$),
+  bindClassToggle(btn, "is-high", count$),
+  listen(btn, "click", () => count$.update((n) => n + 1)),
+]);
 
-    return h("div", { class: "field" }, [
-      h("input", {
-        value: digits$,
-        class: ["digits", { empty: derived(raw$, (v) => v.length === 0) }],
-        style: { width: derived(raw$, (v) => `${Math.max(4, v.length)}ch`), opacity: "1" },
-        ref: (el) =>
-          listen(window, "keydown", (e) => {
-            if (e.key === "Escape") {
-              raw$.set("");
-              el.focus();
-            }
-          }),
-      }),
-    ]);
-  });
+// Web Component: build static Shadow DOM once in constructor, bind/flush on connect/disconnect
+import { scopeOne } from "@embra/disposable";
+import { el } from "@embra/dom";
 
-const unmount = mount(document.body, DigitsField());
+class MyCounter extends HTMLElement {
+  readonly #conn = scopeOne();
+  readonly #label: HTMLSpanElement;
 
-// ❌ Bad: () => T thunk instead of Readable<T>
-// h("span", () => raw$.value);
+  constructor() {
+    super();
+    this.#label = el("span");
+    this.attachShadow({ mode: "open" }).append(el("div", this.#label));
+  }
 
-// ❌ Bad: numeric style value (no implicit px conversion)
-// h("div", { style: { width: 100 } });
+  connectedCallback() {
+    this.#conn.use(scope([bindText(this.#label, count$)]));
+  }
+
+  disconnectedCallback() {
+    this.#conn.flush();
+  }
+}
 ```
 
-## 3. Conditional Views & Keyed Lists (`when` / `match` / `each`)
+## 7. Testing & Dev-Only Guards
 
-All three return self-owning `View<DocumentFragment>`s (`{ el, dispose }`) and manage child scopes automatically (`scopeOne` / `scopeMap`). Name every branch callback's first parameter `h` to shadow any outer `h`, or return a standalone `View` component directly. Prefer `ref: (el) => ...` on a branch element for element-scoped resources (`listen(...)`, `ResizeObserver`), and use `h.scope` directly for non-element branch resources.
-
-- **`when(source$, (h, value$) => ..., (h) => ...)`**: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` count as present). Subsequent present updates mutate `value$` in place without rebuilding DOM.
-- **`match(source$, cases)`** (2 args): matches primitive `string | number` values directly (`(h) => ...`).
-- **`match(source$, keyOrFn, cases)`** (3 args): switches branches only when the key changes; same-key updates mutate `value$` in place (`(h, value$) => ...`). Passing a discriminant property name (such as `"status"`) auto-narrows `value$` in every case.
-- **`each(source$, keyFn, (h, item$, index$) => ...)`**: accepts `Readable<readonly T[]>` or `ReadonlyReactiveList<T>`. Each key mounts once; untouched DOM nodes stay in place to preserve focus, scroll position, and CSS transitions.
-
-```ts
-import { derived, reactiveList, writable } from "@embra/reactivity";
-import { each, match, mount, view, when } from "@embra/dom";
-
-const App = () =>
-  view((h) => {
-    const tab$ = writable<"files" | "search">("files");
-    const todos = reactiveList([{ id: "1", title: "Alpha" }]);
-    const selected$ = writable<{ id: string; title: string } | null>(null);
-    const state$ = writable<{ status: "loading" } | { status: "ready"; count: number }>({ status: "loading" });
-
-    return h("div", { class: "app" }, [
-      match(tab$, {
-        files: (h) => h("p", "Files"),
-        search: (h) => h("p", "Search"),
-      }),
-      match(state$, "status", {
-        loading: (h) => h("p", "Loading..."),
-        ready: (h, r$) => h("p", [derived(r$, (r) => `Ready (${r.count})`)]),
-      }),
-      h("ul", { class: "list" }, [
-        each(
-          todos,
-          (t) => t.id,
-          (h, todo$, index$) => h("li", [derived([todo$, index$], (t, i) => `${i}: ${t.title}`)]),
-        ),
-      ]),
-      when(
-        selected$,
-        (h, sel$) => h("aside", [derived(sel$, (it) => it.title)]),
-        (h) => h("aside", "None selected"),
-      ),
-    ]);
-  });
-
-// ❌ Bad: skipping the callback's `h` parameter and binding via outer `h`
-// Throws immediately in development builds to prevent leaking bindings into the outer scope.
-// each(todos, (t) => t.id, (_, todo$) => h("li", derived(todo$, (t) => t.title)));
-
-const unmount = mount(document.body, App());
-```
-
-## 4. Testing & Runtime Contracts
-
-- **Deterministic tests**: call `flush()` from `@embra/reactivity` after state writes to drain microtask bindings synchronously, and wrap test runs in `trackLeaks()` from `@embra/disposable/debug` to verify zero leaked scopes after disposal.
-- **Dev-only guards (pruned in production)**:
-  - Duplicate keys in `each(...)` throw immediately.
-  - Calling an outer `h` (including via `svg(outerH, ...)`) to register reactive bindings or child views inside a `view` / `when` / `match` / `each` callback throws immediately.
-  - Calling `h(...)`, `svg(h, ...)`, or `h.scope.use()` / `useAll()` / `adopt()` **after** its `view` / `when` / `match` / `each` setup callback has returned (e.g. inside event handlers, timers, `.then()`, or later reactive updates) throws immediately; create a dedicated `scopeOne()` / `scopeSet()` / `scopeMap()` during setup for dynamic post-mount resources (reads like `h.scope.signal` / `h.scope.disposed` remain valid).
+- **Deterministic tests**: call `flush()` from `@embra/reactivity` after writes, wrap runs in `trackLeaks()`, and inspect hierarchy with `formatTree(rootScope)` from `@embra/disposable/debug`.
+- **Dev-only guards (pruned to 0 B in production)**:
+  - `el()` / `svg()` reject arrays, raw `View`s, `Readable`s (in props or any child slot), and legacy v2 keys (`class`/`on`/`ref`).
+  - `bindText()` rejects `Element`s with multiple or non-text children; `bindAttr()` rejects booleans on `aria-*`; `bindClassToggle()` rejects empty tokens.
+  - `ViewScope` throws when registering on an outer `s` inside a nested `view`/`when`/`match`/`each`, when mutating `s` after setup returns (create `scopeOne()`/`scopeSet()`/`scopeMap()` during setup for dynamic post-mount resources), or when passing a non-`View` to `s.view()`.
+  - `each()` rejects duplicate keys, non-`Readable` collections (reminding to pass `collection.$`), and top-level control-flow `View`s as row roots.
+  - `mount()` and branch renderers reject detached `Comment` anchors, raw control-flow `DocumentFragment`s without their `View`, and manually mixed `DocumentFragment`s containing control-flow anchors.

@@ -80,8 +80,8 @@
                   class="tsd-kind-parameter"
                   >render</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span
-                ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
+                ><span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface">ViewScope</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 > <span class="tsd-kind-parameter">value$</span><span class="tsd-signature-symbol">:</span>
@@ -97,8 +97,8 @@
                   >BranchResult</a
                 ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">fallback</span
                 ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span
-                ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
+                ><span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface">ViewScope</a><span
                   class="tsd-signature-symbol"
                   >)</span
                 > <span class="tsd-signature-symbol">=&gt;</span>
@@ -126,11 +126,8 @@
                     <code>DocumentFragment</code>.
                   </p>
                   <p>
-                    Subsequent updates while present update <code>value$</code> in place without rebuilding DOM. Name
-                    the callback's first parameter <code>h</code> to shadow any outer <code>h</code> and bind inline
-                    reactive elements to the branch's child <code>Scope</code>, or return a standalone
-                    <a href="../interfaces/View.html" class="tsd-kind-interface">View</a> component directly. Composes
-                    directly into <code>h(...)</code>, other control-flow callbacks, or
+                    Subsequent updates while present update <code>value$</code> in place without rebuilding DOM. Consume
+                    inline inside a parent view via <code>s.view(when(...))</code> or mount directly via
                     <a href="mount.html" class="tsd-kind-function">mount</a>.
                   </p>
                 </div>
@@ -164,11 +161,11 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">render</span>: <span class="tsd-signature-symbol">(</span
-                        ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >,</span
-                        > <span class="tsd-kind-parameter">value$</span><span class="tsd-signature-symbol">:</span>
+                        ><span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                        <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface"
+                          >ViewScope</a
+                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">value$</span
+                        ><span class="tsd-signature-symbol">:</span>
                         <a
                           href="https://embrajs.github.io/reactivity/"
                           class="tsd-signature-type external"
@@ -185,25 +182,24 @@
                         ></span
                       >
                       <div class="tsd-comment tsd-typography">
-                        <p>Branch renderer receiving <code>(h, value$)</code> when <code>source$</code> is present.</p>
+                        <p>Branch renderer receiving <code>(s, value$)</code> when <code>source$</code> is present.</p>
                       </div>
                     </li>
                     <li>
                       <span
                         ><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">fallback</span>:
-                        <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">h</span
+                        <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">s</span
                         ><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >)</span
-                        > <span class="tsd-signature-symbol">=&gt;</span>
+                        <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface"
+                          >ViewScope</a
+                        ><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span>
                         <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
                           >BranchResult</a
                         ></span
                       >
                       <div class="tsd-comment tsd-typography">
                         <p>
-                          Optional fallback renderer receiving <code>(h)</code> while <code>source$</code> is absent.
+                          Optional fallback renderer receiving <code>(s)</code> while <code>source$</code> is absent.
                         </p>
                       </div>
                     </li>
@@ -223,8 +219,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/control-flow.ts#L114"
-                        >control-flow.ts:114</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/control-flow.ts#L163"
+                        >src/control-flow.ts:163</a
                       >
                     </li>
                   </ul>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="x-ua-compatible" content="IE=edge">
-    <title>ClassInput | @embra/dom - v0.1.0</title>
+    <title>SvgAttrs | @embra/dom - v0.1.0</title>
     <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
     <meta name="description" content="Documentation for @embra/dom">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,52 +58,41 @@
       <div class="col-content">
         <div class="tsd-page-title">
           <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
-            <li><a href="" aria-current="page">ClassInput</a></li>
+            <li><a href="" aria-current="page">SvgAttrs</a></li>
           </ul>
-          <h1>Type Alias ClassInput</h1>
+          <h1>Type Alias SvgAttrs</h1>
         </div>
         <div class="tsd-signature">
-          <span class="tsd-kind-type-alias">ClassInput</span><span class="tsd-signature-symbol">:</span><br>    <span
+          <span class="tsd-kind-type-alias">SvgAttrs</span><span class="tsd-signature-symbol">:</span>
+          <span class="tsd-signature-type">NonPropsBrand</span> <span class="tsd-signature-symbol">&amp;</span>
+          <span class="tsd-signature-symbol">{</span><br>    <span class="tsd-kind-property">className</span
+          ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">never</span
+          ><span class="tsd-signature-symbol">;</span><br>    <span class="tsd-signature-keyword">readonly</span>
+          <span class="tsd-signature-symbol">[</span><span class="tsd-kind-index-signature">attr</span
+          ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span
+          ><span class="tsd-signature-symbol">]:</span>
+          <a href="AttrValue.html" class="tsd-signature-type tsd-kind-type-alias">AttrValue</a><span
             class="tsd-signature-symbol"
-            >|</span
-          > <a href="MaybeReadable.html" class="tsd-signature-type tsd-kind-type-alias">MaybeReadable</a
-          ><span class="tsd-signature-symbol">&lt;</span
-          ><a href="ClassValue.html" class="tsd-signature-type tsd-kind-type-alias">ClassValue</a
-          ><span class="tsd-signature-symbol">&gt;</span><br>    <span class="tsd-signature-symbol">|</span>
-          <span class="tsd-signature-type">Readonly</span><span class="tsd-signature-symbol">&lt;</span
-          ><span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span
-          ><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span>
-          <a href="MaybeReadable.html" class="tsd-signature-type tsd-kind-type-alias">MaybeReadable</a><span
-            class="tsd-signature-symbol"
-            >&lt;</span
-          ><span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span>
-          <span class="tsd-signature-type">null</span> <span class="tsd-signature-symbol">|</span>
-          <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">&gt;</span
-          ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span><br>    <span
-            class="tsd-signature-symbol"
-            >|</span
-          > <span class="tsd-signature-keyword">readonly</span>
-          <a href="" class="tsd-signature-type tsd-kind-type-alias">ClassInput</a><span class="tsd-signature-symbol"
-            >[]</span
-          >
+            >;</span
+          ><br><span class="tsd-signature-symbol">}</span>
         </div>
         <div class="tsd-comment tsd-typography">
-          <p>Accepted forms for <code>class</code> bindings (sets <code>el.className</code>):</p>
-          <ul>
-            <li>Static or reactive <code>ClassValue</code> (strings, falsy values, boolean maps, or nested arrays)</li>
-            <li>A static map of class tokens to <code>MaybeReadable&lt;boolean | null | undefined&gt;</code></li>
-            <li>
-              Arbitrarily nested static arrays mixing any of the above (no nested <code>Readable</code> inside a
-              <code>Readable</code>)
-            </li>
-          </ul>
+          <p>
+            Flat attribute map accepted as the optional second argument to
+            <a href="../functions/svg.html" class="tsd-kind-function">svg</a>.
+          </p>
+          <p>
+            Every key is applied as an SVG/DOM attribute via <code>setAttribute</code> /
+            <code>removeAttribute</code> (<code>class</code> for classes, CSS string for static <code>style</code>). For
+            typed reactive styles, use <a href="../functions/bindStyle.html" class="tsd-kind-function">bindStyle</a>.
+          </p>
         </div>
         <aside class="tsd-sources">
           <ul>
             <li>
               Defined in
-              <a href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/types.ts#L35"
-                >types.ts:35</a
+              <a href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/types.ts#L165"
+                >src/types.ts:165</a
               >
             </li>
           </ul>

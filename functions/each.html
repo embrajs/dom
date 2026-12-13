@@ -78,18 +78,13 @@
                 ><span class="tsd-signature-symbol">:</span>
                 <a href="https://embrajs.github.io/reactivity/" class="tsd-signature-type external" target="_blank"
                   >Readable</a
-                ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-keyword">readonly</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#eacht">T</a><span
-                  class="tsd-signature-symbol"
-                  >[]</span
-                ><span class="tsd-signature-symbol">&gt;</span> <span class="tsd-signature-symbol">|</span>
-                <a href="https://embrajs.github.io/reactivity/" class="tsd-signature-type external" target="_blank"
-                  >ReadonlyReactiveList</a
+                ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Iterable</span
                 ><span class="tsd-signature-symbol">&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#eacht">T</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br>    <span
-                  class="tsd-kind-parameter"
-                  >keyFn</span
+                ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">any</span
+                ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">any</span
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span
+                ><span class="tsd-signature-symbol">,</span><br>    <span class="tsd-kind-parameter">keyFn</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span
                 ><span class="tsd-kind-parameter">item</span><span class="tsd-signature-symbol">:</span>
                 <a class="tsd-signature-type tsd-kind-type-parameter" href="#eacht">T</a><span
@@ -100,9 +95,9 @@
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>    <span class="tsd-kind-parameter">render</span><span class="tsd-signature-symbol">:</span>
-                <span class="tsd-signature-symbol">(</span><br>        <span class="tsd-kind-parameter">h</span
+                <span class="tsd-signature-symbol">(</span><br>        <span class="tsd-kind-parameter">s</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
+                <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface">ViewScope</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>        <span class="tsd-kind-parameter">item$</span><span class="tsd-signature-symbol">:</span>
@@ -136,16 +131,22 @@
               <div class="tsd-description">
                 <div class="tsd-comment tsd-typography">
                   <p>
-                    Renders a keyed reactive list from a <code>Readable&lt;readonly T[]&gt;</code> or
-                    <code>ReadonlyReactiveList&lt;T&gt;</code>, returning a self-owning
+                    Renders a keyed reactive list from any <code>Readable&lt;Iterable&lt;T&gt;&gt;</code> (arrays,
+                    <code>ReactiveList.$</code>,
+                    <code>ReactiveSet.$</code>, or <code>ReactiveMap.$</code>), returning a self-owning
                     <a href="../interfaces/View.html" class="tsd-kind-interface">View</a> wrapping a native
                     <code>DocumentFragment</code>.
                   </p>
                   <p>
-                    Each unique key renders once with <code>(h, item$, index$)</code>, where <code>h</code> is bound to
-                    a per-key <code>Scope</code>. Untouched DOM nodes stay in place to preserve focus, scroll position,
-                    and transitions. Composes directly into <code>h(...)</code>, other control-flow callbacks, or
-                    <a href="mount.html" class="tsd-kind-function">mount</a>.
+                    Each unique key renders once with <code>(s, item$, index$)</code>, where <code>s</code> is a per-key
+                    <a href="../interfaces/ViewScope.html" class="tsd-kind-interface">ViewScope</a>. Reordering
+                    connected sibling nodes uses native <code>parent.moveBefore</code> when available to preserve focus,
+                    iframe, and Custom Element state, falling back to <code>cursor.before</code>.
+                  </p>
+                  <p>
+                    Note: For <code>ReactiveMap.$</code>, each iteration yields fresh <code>[key, value]</code> tuples;
+                    consider storing entries in a <code>ReactiveList</code> if avoiding per-update tuple allocation
+                    matters on hot lists.
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -175,23 +176,19 @@
                           class="tsd-signature-type external"
                           target="_blank"
                           >Readable</a
-                        ><span class="tsd-signature-symbol">&lt;</span
-                        ><span class="tsd-signature-keyword">readonly</span>
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#eacht">T</a><span
-                          class="tsd-signature-symbol"
-                          >[]</span
-                        ><span class="tsd-signature-symbol">&gt;</span> <span class="tsd-signature-symbol">|</span>
-                        <a
-                          href="https://embrajs.github.io/reactivity/"
-                          class="tsd-signature-type external"
-                          target="_blank"
-                          >ReadonlyReactiveList</a
+                        ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Iterable</span
                         ><span class="tsd-signature-symbol">&lt;</span
                         ><a class="tsd-signature-type tsd-kind-type-parameter" href="#eacht">T</a
+                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">any</span
+                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">any</span
+                        ><span class="tsd-signature-symbol">&gt;</span
                         ><span class="tsd-signature-symbol">&gt;</span></span
                       >
                       <div class="tsd-comment tsd-typography">
-                        <p>Reactive array or <code>@embra/reactivity</code> <code>ReadonlyReactiveList</code>.</p>
+                        <p>
+                          Reactive <code>Iterable&lt;T&gt;</code> source (pass <code>collection.$</code> for reactive
+                          collections).
+                        </p>
                       </div>
                     </li>
                     <li>
@@ -211,11 +208,11 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">render</span>: <span class="tsd-signature-symbol">(</span
-                        ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >,</span
-                        > <span class="tsd-kind-parameter">item$</span><span class="tsd-signature-symbol">:</span>
+                        ><span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                        <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface"
+                          >ViewScope</a
+                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">item$</span
+                        ><span class="tsd-signature-symbol">:</span>
                         <a
                           href="https://embrajs.github.io/reactivity/"
                           class="tsd-signature-type external"
@@ -238,7 +235,10 @@
                         ></span
                       >
                       <div class="tsd-comment tsd-typography">
-                        <p>Row renderer receiving <code>(h, item$, index$)</code>.</p>
+                        <p>
+                          Row renderer receiving <code>(s, item$, index$)</code> and returning a static root node or
+                          <code>View</code>.
+                        </p>
                       </div>
                     </li>
                   </ul>
@@ -257,8 +257,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/control-flow.ts#L184"
-                        >control-flow.ts:184</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/control-flow.ts#L229"
+                        >src/control-flow.ts:229</a
                       >
                     </li>
                   </ul>

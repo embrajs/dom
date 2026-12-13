@@ -69,11 +69,12 @@
                 <span class="tsd-kind-call-signature">view</span><span class="tsd-signature-symbol">&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#viewt">T</a>
                 <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">Node</span
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span
-                ><span class="tsd-kind-parameter">fn</span><span class="tsd-signature-symbol">:</span>
-                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">h</span
-                ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span><br>    <span
+                  class="tsd-kind-parameter"
+                  >fn</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span
+                ><span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface">ViewScope</a><span
                   class="tsd-signature-symbol"
                   >)</span
                 > <span class="tsd-signature-symbol">=&gt;</span>
@@ -83,11 +84,14 @@
                   class="tsd-signature-symbol"
                   >&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#viewt">T</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
-                <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span>
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br>    <span
+                  class="tsd-kind-parameter"
+                  >options</span
+                ><span class="tsd-signature-symbol">?:</span>
                 <a href="https://embrajs.github.io/disposable/" class="tsd-signature-type external" target="_blank"
                   >ScopeOptions</a
-                ><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span>
+                ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">)</span
+                ><span class="tsd-signature-symbol">:</span>
                 <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a><span
                   class="tsd-signature-symbol"
                   >&lt;</span
@@ -104,18 +108,17 @@
                   <p>
                     Builds a self-owning <a href="../interfaces/View.html" class="tsd-kind-interface">View</a> (<code
                       >{ el, dispose }</code
-                    >) backed by its own internal
-                    <code>@embra/disposable</code> <code>Scope</code> (accessible inside the callback as
-                    <code>h.scope</code>).
+                    >) backed by its own
+                    <a href="../interfaces/ViewScope.html" class="tsd-kind-interface">ViewScope</a>.
                   </p>
                   <p>
-                    Recommended default for function components and inline
-                    <a href="mount.html" class="tsd-kind-function">mount</a> calls: automatically binds the returned
-                    <code>Node</code> (or adopted child <code>View</code>) to the scope's <code>dispose</code>, disposes
-                    cleanly if <code>fn</code>
-                    throws during construction, and composes directly into <code>h(...)</code>, <code>when</code>/<code
-                      >match</code
-                    >/<code>each</code>, or <code>mount</code>.
+                    Inside <code>fn(s)</code>, construct static DOM with
+                    <a href="el.html" class="tsd-kind-function">el</a> /
+                    <a href="svg.html" class="tsd-kind-function">svg</a>, adopt child views inline with
+                    <code>s.view(Child())</code> / <code>s.view(when(...))</code>, and register bindings or widgets with
+                    <code>s.use(...)</code>
+                    / <code>s.useAll(...)</code>. If <code>fn</code> throws during setup, all resources already
+                    registered on <code>s</code> are disposed automatically before rethrowing.
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -136,11 +139,10 @@
                     <li>
                       <span
                         ><span class="tsd-kind-parameter">fn</span>: <span class="tsd-signature-symbol">(</span
-                        ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >)</span
-                        > <span class="tsd-signature-symbol">=&gt;</span>
+                        ><span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                        <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface"
+                          >ViewScope</a
+                        ><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span>
                         <a class="tsd-signature-type tsd-kind-type-parameter" href="#viewt">T</a>
                         <span class="tsd-signature-symbol">|</span>
                         <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a><span
@@ -151,9 +153,9 @@
                       >
                       <div class="tsd-comment tsd-typography">
                         <p>
-                          Builder callback receiving a scoped
-                          <a href="../interfaces/H.html" class="tsd-kind-interface">H</a> element builder
-                          <code>h</code> and returning a root <code>Node</code> or child <code>View</code>.
+                          Setup callback receiving a
+                          <a href="../interfaces/ViewScope.html" class="tsd-kind-interface">ViewScope</a>
+                          <code>s</code> and returning a root <code>Node</code> or child <code>View</code>.
                         </p>
                       </div>
                     </li>
@@ -170,8 +172,7 @@
                       <div class="tsd-comment tsd-typography">
                         <p>
                           Optional <code>@embra/disposable</code> <code>ScopeOptions</code> (e.g.
-                          <code>{ name }</code> for <code>@embra/disposable/debug</code> leak reports; ignored in
-                          production).
+                          <code>{ name }</code> for <code>@embra/disposable/debug</code>; ignored in production).
                         </p>
                       </div>
                     </li>
@@ -198,7 +199,7 @@
                       >
                     </h4>
                     <pre
-                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">derived</span><span class="hl-1">, </span><span class="hl-4">writable</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/reactivity&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">mount</span><span class="hl-1">, </span><span class="hl-4">view</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-0">Counter</span><span class="hl-1"> = () </span><span class="hl-5">=&gt;</span><br/><span class="hl-1">  </span><span class="hl-0">view</span><span class="hl-1">((</span><span class="hl-4">h</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">count$</span><span class="hl-1"> = </span><span class="hl-0">writable</span><span class="hl-1">(</span><span class="hl-7">0</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">disabled$</span><span class="hl-1"> = </span><span class="hl-0">derived</span><span class="hl-1">(</span><span class="hl-4">count$</span><span class="hl-1">, (</span><span class="hl-4">n</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">n</span><span class="hl-1"> &gt;= </span><span class="hl-7">10</span><span class="hl-1">);</span><br/><br/><span class="hl-1">    </span><span class="hl-3">return</span><span class="hl-1"> </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;div&quot;</span><span class="hl-1">, { </span><span class="hl-4">class:</span><span class="hl-1"> </span><span class="hl-2">&quot;counter&quot;</span><span class="hl-1"> }, [</span><br/><span class="hl-1">      </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;span&quot;</span><span class="hl-1">, [</span><span class="hl-2">&quot;Count: &quot;</span><span class="hl-1">, </span><span class="hl-4">count$</span><span class="hl-1">]),</span><br/><span class="hl-1">      </span><span class="hl-0">h</span><span class="hl-1">(</span><span class="hl-2">&quot;button&quot;</span><span class="hl-1">, { </span><span class="hl-4">disabled:</span><span class="hl-1"> </span><span class="hl-4">disabled$</span><span class="hl-1">, </span><span class="hl-4">on:</span><span class="hl-1"> { </span><span class="hl-0">click</span><span class="hl-4">:</span><span class="hl-1"> () </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">count$</span><span class="hl-1">.</span><span class="hl-0">update</span><span class="hl-1">((</span><span class="hl-4">n</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">n</span><span class="hl-1"> + </span><span class="hl-7">1</span><span class="hl-1">) } }, </span><span class="hl-2">&quot;+1&quot;</span><span class="hl-1">),</span><br/><span class="hl-1">    ]);</span><br/><span class="hl-1">  });</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">unmount</span><span class="hl-1"> = </span><span class="hl-0">mount</span><span class="hl-1">(</span><span class="hl-4">document</span><span class="hl-1">.</span><span class="hl-4">body</span><span class="hl-1">, </span><span class="hl-0">Counter</span><span class="hl-1">());</span><br/><span class="hl-0">unmount</span><span class="hl-1">();</span>
+                    ><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">writable</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/reactivity&quot;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">bindText</span><span class="hl-1">, </span><span class="hl-4">el</span><span class="hl-1">, </span><span class="hl-4">listen</span><span class="hl-1">, </span><span class="hl-4">mount</span><span class="hl-1">, </span><span class="hl-4">view</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&quot;@embra/dom&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-0">Counter</span><span class="hl-1"> = () </span><span class="hl-5">=&gt;</span><br/><span class="hl-1">  </span><span class="hl-0">view</span><span class="hl-1">((</span><span class="hl-4">s</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">count$</span><span class="hl-1"> = </span><span class="hl-0">writable</span><span class="hl-1">(</span><span class="hl-7">0</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">span</span><span class="hl-1"> = </span><span class="hl-0">el</span><span class="hl-1">(</span><span class="hl-2">&quot;span&quot;</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">btn</span><span class="hl-1"> = </span><span class="hl-0">el</span><span class="hl-1">(</span><span class="hl-2">&quot;button&quot;</span><span class="hl-1">, </span><span class="hl-2">&quot;+1&quot;</span><span class="hl-1">);</span><br/><span class="hl-1">    </span><span class="hl-4">s</span><span class="hl-1">.</span><span class="hl-0">useAll</span><span class="hl-1">([</span><br/><span class="hl-1">      </span><span class="hl-0">bindText</span><span class="hl-1">(</span><span class="hl-4">span</span><span class="hl-1">, </span><span class="hl-4">count$</span><span class="hl-1">),</span><br/><span class="hl-1">      </span><span class="hl-0">listen</span><span class="hl-1">(</span><span class="hl-4">btn</span><span class="hl-1">, </span><span class="hl-2">&quot;click&quot;</span><span class="hl-1">, () </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">count$</span><span class="hl-1">.</span><span class="hl-0">update</span><span class="hl-1">((</span><span class="hl-4">n</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">n</span><span class="hl-1"> + </span><span class="hl-7">1</span><span class="hl-1">)),</span><br/><span class="hl-1">    ]);</span><br/><span class="hl-1">    </span><span class="hl-3">return</span><span class="hl-1"> </span><span class="hl-0">el</span><span class="hl-1">(</span><span class="hl-2">&quot;div&quot;</span><span class="hl-1">, </span><span class="hl-4">span</span><span class="hl-1">, </span><span class="hl-4">btn</span><span class="hl-1">);</span><br/><span class="hl-1">  });</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">unmount</span><span class="hl-1"> = </span><span class="hl-0">mount</span><span class="hl-1">(</span><span class="hl-4">document</span><span class="hl-1">.</span><span class="hl-4">body</span><span class="hl-1">, </span><span class="hl-0">Counter</span><span class="hl-1">());</span><br/><span class="hl-0">unmount</span><span class="hl-1">();</span>
 </code><button type="button">Copy</button></pre>
                   </div>
                 </div>
@@ -207,8 +208,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/dom.ts#L420"
-                        >dom.ts:420</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/view.ts#L176"
+                        >src/view.ts:176</a
                       >
                     </li>
                   </ul>

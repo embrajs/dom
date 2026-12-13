@@ -69,7 +69,9 @@
                 <span class="tsd-kind-call-signature">match</span><span class="tsd-signature-symbol">&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk">K</a>
                 <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">string</span>
-                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">number</span
+                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">number</span>
+                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span>
+                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span
                 ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span><br>    <span
                   class="tsd-kind-parameter"
                   >source$</span
@@ -82,18 +84,24 @@
                   class="tsd-kind-parameter"
                   >cases</span
                 ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Partial</span
-                ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Record</span
+                ><span class="tsd-signature-symbol">&lt;</span><br>        <span class="tsd-signature-type">Record</span
+                ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Exclude</span
                 ><span class="tsd-signature-symbol">&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk">K</a
-                ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">(</span
-                ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
+                ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">null</span>
+                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
+                <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">s</span
+                ><span class="tsd-signature-symbol">:</span>
+                <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface">ViewScope</a><span
                   class="tsd-signature-symbol"
                   >)</span
                 > <span class="tsd-signature-symbol">=&gt;</span>
                 <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
                   >BranchResult</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br>    <span
+                  class="tsd-signature-symbol"
+                  >&gt;</span
                 ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">)</span
                 ><span class="tsd-signature-symbol">:</span>
                 <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a><span
@@ -109,10 +117,16 @@
               <div class="tsd-description">
                 <div class="tsd-comment tsd-typography">
                   <p>
-                    Renders one of several branches matched directly by the primitive value of <code>source$</code>,
-                    returning a self-owning
+                    Renders one of several branches matched directly by the primitive key of
+                    <code>source$</code> (clears the branch when <code>source$</code> is <code>null</code> or
+                    <code>undefined</code>), returning a self-owning
                     <a href="../interfaces/View.html" class="tsd-kind-interface">View</a> wrapping a native
                     <code>DocumentFragment</code>.
+                  </p>
+                  <p>
+                    Note: To match on a nested discriminant field without queue-wave skew against an outer signal,
+                    project it into a flat tagged object via <code>derived()</code> and use the 2nd overload so the
+                    branch reads its narrowed <code>value$</code> directly.
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -123,7 +137,9 @@
                         ><span class="tsd-kind-type-parameter">K</span>
                         <span class="tsd-signature-keyword">extends</span>
                         <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span>
-                        <span class="tsd-signature-type">number</span></span
+                        <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">null</span> <span class="tsd-signature-symbol">|</span>
+                        <span class="tsd-signature-type">undefined</span></span
                       >
                     </li>
                   </ul>
@@ -148,14 +164,17 @@
                       <span
                         ><span class="tsd-kind-parameter">cases</span>: <span class="tsd-signature-type">Partial</span
                         ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Record</span
+                        ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Exclude</span
                         ><span class="tsd-signature-symbol">&lt;</span
                         ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk">K</a
-                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">(</span
-                        ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >)</span
-                        > <span class="tsd-signature-symbol">=&gt;</span>
+                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">null</span>
+                        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span
+                        ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
+                        <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">s</span
+                        ><span class="tsd-signature-symbol">:</span>
+                        <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface"
+                          >ViewScope</a
+                        ><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span>
                         <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
                           >BranchResult</a
                         ><span class="tsd-signature-symbol">&gt;</span
@@ -174,8 +193,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/control-flow.ts#L133"
-                        >control-flow.ts:133</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/control-flow.ts#L183"
+                        >src/control-flow.ts:183</a
                       >
                     </li>
                   </ul>
@@ -202,10 +221,10 @@
                 ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br>    <span
                   class="tsd-kind-parameter"
                   >key</span
-                ><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a><span
-                  class="tsd-signature-symbol"
-                  >[</span
+                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">NonNullable</span
+                ><span class="tsd-signature-symbol">&lt;</span
+                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-1">K</a
                 ><span class="tsd-signature-symbol">]</span> <span class="tsd-signature-keyword">extends</span>
                 <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span>
@@ -218,9 +237,9 @@
                 <span class="tsd-signature-keyword">in</span> <span class="tsd-signature-type">string</span>
                 <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">number</span
                 ><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">?:</span>
-                <span class="tsd-signature-symbol">(</span><br>            <span class="tsd-kind-parameter">h</span
+                <span class="tsd-signature-symbol">(</span><br>            <span class="tsd-kind-parameter">s</span
                 ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
+                <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface">ViewScope</a><span
                   class="tsd-signature-symbol"
                   >,</span
                 ><br>            <span class="tsd-kind-parameter">value$</span
@@ -228,10 +247,11 @@
                 <a href="https://embrajs.github.io/reactivity/" class="tsd-signature-type external" target="_blank"
                   >Readable</a
                 ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Extract</span
+                ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">NonNullable</span
                 ><span class="tsd-signature-symbol">&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a
-                ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Record</span
-                ><span class="tsd-signature-symbol">&lt;</span
+                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
+                <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span
                 ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-1">K</a
                 ><span class="tsd-signature-symbol">,</span>
                 <span class="tsd-signature-type tsd-kind-type-parameter">P</span><span class="tsd-signature-symbol"
@@ -256,9 +276,11 @@
               <div class="tsd-description">
                 <div class="tsd-comment tsd-typography">
                   <p>
-                    Renders one of several branches selected by a discriminant property name on <code>source$</code>,
-                    automatically narrowing <code>value$</code> per case and updating same-key changes in place without
-                    rebuilding DOM.
+                    Renders one of several branches selected by a discriminant property name <code>key</code> on
+                    <code>source$</code>
+                    (clears the branch when <code>source$</code> is <code>null</code> or <code>undefined</code>),
+                    automatically narrowing <code>value$</code>
+                    per case and updating same-key changes in place without rebuilding DOM.
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -296,10 +318,10 @@
                     </li>
                     <li>
                       <span
-                        ><span class="tsd-kind-parameter">key</span>:
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a><span
-                          class="tsd-signature-symbol"
-                          >[</span
+                        ><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">NonNullable</span
+                        ><span class="tsd-signature-symbol">&lt;</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a
+                        ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[</span
                         ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-1">K</a
                         ><span class="tsd-signature-symbol">]</span> <span class="tsd-signature-keyword">extends</span>
                         <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span>
@@ -316,11 +338,11 @@
                         <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span>
                         <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">]</span
                         ><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span>
-                        <br>        <span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >,</span
-                        ><br>        <span class="tsd-kind-parameter">value$</span
+                        <br>        <span class="tsd-kind-parameter">s</span><span class="tsd-signature-symbol">:</span>
+                        <a href="../interfaces/ViewScope.html" class="tsd-signature-type tsd-kind-interface"
+                          >ViewScope</a
+                        ><span class="tsd-signature-symbol">,</span><br>        <span class="tsd-kind-parameter"
+                          >value$</span
                         ><span class="tsd-signature-symbol">:</span>
                         <a
                           href="https://embrajs.github.io/reactivity/"
@@ -329,9 +351,11 @@
                           >Readable</a
                         ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Extract</span
                         ><span class="tsd-signature-symbol">&lt;</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a
-                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Record</span
+                        ><span class="tsd-signature-type">NonNullable</span
                         ><span class="tsd-signature-symbol">&lt;</span
+                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht">T</a
+                        ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span>
+                        <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span
                         ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-1">K</a
                         ><span class="tsd-signature-symbol">,</span>
                         <span class="tsd-signature-type tsd-kind-type-parameter">P</span><span
@@ -357,164 +381,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/control-flow.ts#L143"
-                        >control-flow.ts:143</a
-                      >
-                    </li>
-                  </ul>
-                </aside>
-              </div>
-            </li>
-            <li class="">
-              <div class="tsd-signature tsd-anchor-link" id="match-2">
-                <span class="tsd-kind-call-signature">match</span><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a
-                ><span class="tsd-signature-symbol">,</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-2">K</a>
-                <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">string</span>
-                <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">number</span
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span><br>    <span
-                  class="tsd-kind-parameter"
-                  >source$</span
-                ><span class="tsd-signature-symbol">:</span>
-                <a href="https://embrajs.github.io/reactivity/" class="tsd-signature-type external" target="_blank"
-                  >Readable</a
-                ><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br>    <span
-                  class="tsd-kind-parameter"
-                  >keyFn</span
-                ><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span
-                ><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a><span
-                  class="tsd-signature-symbol"
-                  >)</span
-                > <span class="tsd-signature-symbol">=&gt;</span>
-                <a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-2">K</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                ><br>    <span class="tsd-kind-parameter">cases</span><span class="tsd-signature-symbol">:</span>
-                <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span
-                ><span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-2">K</a
-                ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">(</span
-                ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                  class="tsd-signature-symbol"
-                  >,</span
-                > <span class="tsd-kind-parameter">value$</span><span class="tsd-signature-symbol">:</span>
-                <a href="https://embrajs.github.io/reactivity/" class="tsd-signature-type external" target="_blank"
-                  >Readable</a
-                ><span class="tsd-signature-symbol">&lt;</span
-                ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span>
-                <span class="tsd-signature-symbol">=&gt;</span>
-                <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
-                  >BranchResult</a
-                ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span
-                ><span class="tsd-signature-symbol">,</span><br><span class="tsd-signature-symbol">)</span
-                ><span class="tsd-signature-symbol">:</span>
-                <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a><span
-                  class="tsd-signature-symbol"
-                  >&lt;</span
-                ><span class="tsd-signature-type">DocumentFragment</span><span class="tsd-signature-symbol">&gt;</span
-                ><a href="#match-2" aria-label="Permalink" class="tsd-anchor-icon"
-                  ><svg viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="../assets/icons.svg#icon-anchor"></use>
-                  </svg></a
-                >
-              </div>
-              <div class="tsd-description">
-                <div class="tsd-comment tsd-typography">
-                  <p>
-                    Renders one of several branches selected by <code>keyFn</code>, updating same-key changes in place
-                    without rebuilding DOM.
-                  </p>
-                </div>
-                <section class="tsd-panel">
-                  <h4>Type Parameters</h4>
-                  <ul class="tsd-type-parameter-list">
-                    <li>
-                      <span id="matcht-1"><span class="tsd-kind-type-parameter">T</span></span>
-                    </li>
-                    <li>
-                      <span id="matchk-2"
-                        ><span class="tsd-kind-type-parameter">K</span>
-                        <span class="tsd-signature-keyword">extends</span>
-                        <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span>
-                        <span class="tsd-signature-type">number</span></span
-                      >
-                    </li>
-                  </ul>
-                </section>
-                <div class="tsd-parameters">
-                  <h4 class="tsd-parameters-title">Parameters</h4>
-                  <ul class="tsd-parameter-list">
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">source$</span>:
-                        <a
-                          href="https://embrajs.github.io/reactivity/"
-                          class="tsd-signature-type external"
-                          target="_blank"
-                          >Readable</a
-                        ><span class="tsd-signature-symbol">&lt;</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a
-                        ><span class="tsd-signature-symbol">&gt;</span></span
-                      >
-                    </li>
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">keyFn</span>: <span class="tsd-signature-symbol">(</span
-                        ><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span>
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a><span
-                          class="tsd-signature-symbol"
-                          >)</span
-                        > <span class="tsd-signature-symbol">=&gt;</span>
-                        <a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-2">K</a></span
-                      >
-                    </li>
-                    <li>
-                      <span
-                        ><span class="tsd-kind-parameter">cases</span>: <span class="tsd-signature-type">Partial</span
-                        ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Record</span
-                        ><span class="tsd-signature-symbol">&lt;</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matchk-2">K</a
-                        ><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">(</span
-                        ><span class="tsd-kind-parameter">h</span><span class="tsd-signature-symbol">:</span>
-                        <a href="../interfaces/H.html" class="tsd-signature-type tsd-kind-interface">H</a><span
-                          class="tsd-signature-symbol"
-                          >,</span
-                        > <span class="tsd-kind-parameter">value$</span><span class="tsd-signature-symbol">:</span>
-                        <a
-                          href="https://embrajs.github.io/reactivity/"
-                          class="tsd-signature-type external"
-                          target="_blank"
-                          >Readable</a
-                        ><span class="tsd-signature-symbol">&lt;</span
-                        ><a class="tsd-signature-type tsd-kind-type-parameter" href="#matcht-1">T</a
-                        ><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span>
-                        <span class="tsd-signature-symbol">=&gt;</span>
-                        <a href="../types/BranchResult.html" class="tsd-signature-type tsd-kind-type-alias"
-                          >BranchResult</a
-                        ><span class="tsd-signature-symbol">&gt;</span
-                        ><span class="tsd-signature-symbol">&gt;</span></span
-                      >
-                    </li>
-                  </ul>
-                </div>
-                <h4 class="tsd-returns-title">
-                  Returns <a href="../interfaces/View.html" class="tsd-signature-type tsd-kind-interface">View</a
-                  ><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">DocumentFragment</span
-                  ><span class="tsd-signature-symbol">&gt;</span>
-                </h4>
-                <aside class="tsd-sources">
-                  <ul>
-                    <li>
-                      Defined in
-                      <a
-                        href="https://github.com/embrajs/dom/blob/4b45c5bff98873c3755e72a7adb3d12222bb6a2c/src/control-flow.ts#L155"
-                        >control-flow.ts:155</a
+                        href="https://github.com/embrajs/dom/blob/381d8ee75847a5a0b975df254ead8d63718b8ad1/src/control-flow.ts#L194"
+                        >src/control-flow.ts:194</a
                       >
                     </li>
                   </ul>
