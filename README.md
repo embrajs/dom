@@ -241,6 +241,44 @@ const App = () =>
 const unmount = mount(document.body, App());
 ```
 
+#### Keeping the DOM tree together
+
+When you need a reference to a nested element, assign it where it appears in the tree. The assignment gives `el()` the same node you can later bind or focus.
+
+```ts
+import { bindValue, el, listen, view } from "@embra/dom";
+import { writable } from "@embra/reactivity";
+
+export const SearchField = () =>
+  view((s) => {
+    const query$ = writable("");
+    let input: HTMLInputElement;
+
+    const root = el(
+      "div",
+      { className: "search-field" },
+      el("label", "Search ", (input = el("input", { type: "search" }))),
+      clearButton(),
+    );
+
+    s.use(bindValue(input, query$));
+    return root;
+
+    function clearButton() {
+      const button = el("button", { type: "button" }, "Clear");
+      s.use(
+        listen(button, "click", () => {
+          query$.set("");
+          input.focus();
+        }),
+      );
+      return button;
+    }
+  });
+```
+
+`clearButton()` keeps the button and its listener together. It runs during setup and returns a native button, so the listener and input binding share the same scope. Use a child `view()` with `s.view()` when the child needs its own lifetime.
+
 ### Events & Observers (`listen` / `track*`)
 
 - `listen(target, type, fn, opts?)`: typed event listener cleanup.

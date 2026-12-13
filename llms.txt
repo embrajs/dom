@@ -47,6 +47,8 @@ Every binding operates directly on an existing native DOM node (pure JS `el()`, 
 - **`view((s) => root, options?)`**: builds a self-owning `View<T>` (`{ el, dispose }`) backed by a `ViewScope` (`s`, which extends `@embra/disposable` `Scope` and hides `dispose()`/`flush()` at compile time). If `fn` throws, already-registered resources on `s` are disposed automatically.
   - **`s.view(child)`**: adopts a child `View` (`Child()`, `when(...)`, `match(...)`, `each(...)`) onto `s` and returns its native `child.el` directly for inline insertion into `el(...)`. Accepts `null | undefined | false` (returns `null`, skipped by `el()`).
   - **`s.use(resource)` / `s.useAll([...])`**: registers `Disposer`s (`bind*`, `listen`, `track*`) or stateful `class` widgets (`const box = s.use(new SearchBox())` to keep method access and insert `box.el`).
+  - To reference a nested node later, declare a typed local and assign it inline in the child list, e.g. `(digitsInput = el("input"))`. Only rely on that reference if the assignment runs on every path before use.
+  - For a group of nodes or behaviors that share the current lifetime, call a local function during setup. Register resources on the current `s` and return a native node. Inside a branch or row, use that callback's scope.
 - **`when(source$, (s, value$) => ..., fallback?)`**: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` count as present); pushes updates into narrowed `value$` without rebuilding DOM. Always tears down the old branch before constructing the new branch.
 - **`match`** (2 overloads, both nullable—`null`/`undefined` clears the branch):
   - `match(key$, cases)`: matches primitive `string | number | null | undefined` keys (`(s) => BranchResult`).
@@ -57,7 +59,6 @@ Every binding operates directly on an existing native DOM node (pure JS `el()`, 
 
 ```ts
 import { scope } from "@embra/disposable";
-import { derived, reactiveList, withSetter, writable } from "@embra/reactivity";
 import {
   bindClassToggle,
   bindText,
@@ -71,6 +72,7 @@ import {
   view,
   when,
 } from "@embra/dom";
+import { derived, reactiveList, withSetter, writable } from "@embra/reactivity";
 
 class SearchBox implements View<HTMLDivElement> {
   readonly #s = scope({ name: "SearchBox" });
@@ -99,24 +101,14 @@ const App = () =>
     const digits$ = withSetter(digitsRaw$, (v: string) => digitsRaw$.set(v.replace(/\D/g, "")));
 
     const box = s.use(new SearchBox(query$));
-    const digitsInput = el("input", { type: "text" });
-    const clearBtn = el("button", "Clear");
     const countText = document.createTextNode("");
+    let digitsInput: HTMLInputElement;
 
-    s.useAll([
-      bindValue(digitsInput, digits$),
-      bindText(
-        countText,
-        derived(todos.$, (l) => `${l.length} items`),
-      ),
-      listen(clearBtn, "click", () => box.reset()),
-    ]);
-
-    return el(
+    const root = el(
       "main",
       box.el,
-      clearBtn,
-      digitsInput,
+      clearButton(),
+      (digitsInput = el("input", { type: "text" })),
       el("p", "Total: ", countText),
       s.view(
         match(tab$, {
@@ -158,6 +150,21 @@ const App = () =>
         }),
       ),
     );
+
+    s.use(bindValue(digitsInput, digits$));
+    s.use(
+      bindText(
+        countText,
+        derived(todos.$, (l) => `${l.length} items`),
+      ),
+    );
+    return root;
+
+    function clearButton() {
+      const button = el("button", { type: "button" }, "Clear");
+      s.use(listen(button, "click", () => box.reset()));
+      return button;
+    }
   });
 
 const unmount = mount(document.body, App());

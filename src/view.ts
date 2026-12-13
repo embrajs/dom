@@ -146,25 +146,32 @@ export function createViewScope(options?: ScopeOptions): OwnedViewScope {
  * / `s.useAll(...)`. If `fn` throws during setup, all resources already registered on `s` are
  * disposed automatically before rethrowing.
  *
+ * To keep the tree in one expression, assign a node to a local variable where it appears
+ * in the tree. A local function called during setup can register resources on `s` and
+ * return a native node. The enclosing view disposes those resources.
+ *
  * @param fn - Setup callback receiving a {@link ViewScope} `s` and returning a root `Node` or child `View`.
  * @param options - Optional `@embra/disposable` `ScopeOptions` (e.g. `{ name }` for `@embra/disposable/debug`; ignored in production).
  * @returns A self-owning {@link View} pairing the root node with `dispose`.
  *
  * @example
  * ```ts
- * import { writable } from "@embra/reactivity";
  * import { bindText, el, listen, mount, view } from "@embra/dom";
+ * import { writable } from "@embra/reactivity";
  *
  * const Counter = () =>
  *   view((s) => {
  *     const count$ = writable(0);
- *     const span = el("span");
- *     const btn = el("button", "+1");
- *     s.useAll([
- *       bindText(span, count$),
- *       listen(btn, "click", () => count$.update((n) => n + 1)),
- *     ]);
- *     return el("div", span, btn);
+ *     let label: HTMLSpanElement;
+ *     const root = el("div", (label = el("span")), incrementButton());
+ *     s.use(bindText(label, count$));
+ *     return root;
+ *
+ *     function incrementButton() {
+ *       const button = el("button", { type: "button" }, "+1");
+ *       s.use(listen(button, "click", () => count$.update((n) => n + 1)));
+ *       return button;
+ *     }
  *   });
  *
  * const unmount = mount(document.body, Counter());
