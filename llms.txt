@@ -34,9 +34,9 @@ const card = el("section", { className: "card", attrs: { "data-id": 1 } }, icon,
 Every binding operates directly on an existing native DOM node (pure JS `el()`, SSR / Astro / `<template>` HTML, or Shadow DOM) and returns a `Disposer`. **Disposing only unsubscribes and removes listeners—it never reverts the current DOM value.**
 
 - **`bindText(node, value$)`**: binds `node.textContent` (`Element` or `Text`; `null`/`undefined` -> `""`, numbers stringify). Reads once at setup to skip matching SSR writes. In dev, throws if `Element` has multiple or non-text children (bind a dedicated `document.createTextNode("")` inside mixed containers).
-- **`bindProp(el, key, value$)`**: binds any writable DOM property (`disabled`, `hidden`, `open`, `tabIndex`, `indeterminate`, etc.) with `el[key] !== v` guard. **Use `bindProp` for one-way / read-only `Readable` form values (`bindProp(input, "value", ro$)`), `<progress>` (`value`), `<option>` (`value` / `selected`), and `<input type="radio">` groups (`checked`).** Prefer `bindAttr` for relative URL attributes (`a.href`, `img.src`, `iframe.src`).
-- **`bindAttr(el, name, value$)`**: binds HTML or SVG attributes (`false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify). Reads `getAttribute` once at setup to skip matching SSR writes. In dev, rejects booleans on `aria-*` attributes (pass `"true"` / `"false"`).
-- **`bindStyle(el, prop, value$)`**: binds one camelCase CSS property or `--custom-property` on `HTMLElement | SVGElement` (CSS strings only; `null`/`undefined`/`""` clears, calling `removeProperty` for `--*`).
+- **`bindProp(el, key, value$)`**: binds any writable DOM property (`disabled`, `hidden`, `open`, `tabIndex`, `indeterminate`, etc.) with `el[key] !== v` guard. **Use `bindProp` for one-way / read-only `Readable` form values (`bindProp(input, "value", ro$)`), `<option>` (`value` / `selected`), and `<input type="radio">` groups (`checked`).** Prefer `bindAttr` for relative URL attributes (`a.href`, `img.src`, `iframe.src`).
+- **`bindAttr(el, name, value$)`**: binds HTML or SVG attributes (`false`/`null`/`undefined` removes; `true` sets `""`; strings/numbers stringify). Use `bindAttr(progress, "value", percent$)` for `<progress>`: `0` sets 0% and `null` removes the attribute for indeterminate progress. Reads `getAttribute` once at setup to skip matching SSR writes. In dev, rejects booleans on `aria-*` attributes (pass `"true"` / `"false"`).
+- **`bindStyle(el, prop, value$)`**: binds one camelCase CSS property or `--custom-property` on `HTMLElement | SVGElement` (CSS strings only; `null`/`undefined`/`""` clears the property).
 - **`bindClass(el, tokens$)`**: incrementally diffs whitespace-separated class tokens on `el.classList` without disturbing static SSR/Tailwind classes (HTML & SVG). Managed tokens must not overlap static classes or other class bindings.
 - **`bindClassToggle(el, token, active$)`**: toggles one token (zero-alloc fast path) or whitespace-separated Tailwind utility group (pre-split once at setup) on `el.classList` (HTML & SVG). Non-overlapping token contract applies.
 - **`bindValue(el, value$)`**: **strictly `Writable<string, string>`** two-way controlled binding on `<input>`, `<textarea>`, or `<select>` (`{ sync: true }`, caret preservation, IME `compositionstart`/`compositionend` on text controls, `"change"` on `<select>`, immediate `withSetter` snap-back). For read-only `Readable<string>` form inputs, use `bindProp(el, "value", ro$)`.
@@ -51,7 +51,7 @@ Every binding operates directly on an existing native DOM node (pure JS `el()`, 
 - **`match`** (2 overloads, both nullable—`null`/`undefined` clears the branch):
   - `match(key$, cases)`: matches primitive `string | number | null | undefined` keys (`(s) => BranchResult`).
   - `match(source$, key, cases)`: switches on discriminant property `key` on `NonNullable<T>`, auto-narrowing `value$` per case and updating same-key values in place (`(s, value$) => BranchResult`). For nested discriminants, project into a flat tagged object via `derived()` and use overload 2.
-- **`each(source$, keyFn, (s, item$, index$) => ...)`**: accepts any `Readable<Iterable<T>>`—pass arrays directly, and pass **`collection.$`** for `ReactiveList`, `ReactiveSet`, and `ReactiveMap`. Reuses per-key DOM and row scopes; uses native `parent.moveBefore` on connected same-parent reorders when supported. Do not return a top-level control-flow `View` from `each`—wrap it in a static root element (`el("li", s.view(...))`).
+- **`each(source$, keyFn, (s, item$, index$) => ...)`**: accepts any `Readable<Iterable<T>>`—pass arrays directly, and pass **`collection.$`** for `ReactiveList`, `ReactiveSet`, and `ReactiveMap`. Reuses per-key DOM and row scopes; uses native `parent.moveBefore` on connected same-parent reorders when supported. Wrap a control-flow `View` or its `DynamicFragment` in a stable row root such as `el("li", s.view(...))`. If rendering fails, new rows are disposed. Existing rows retain updates already delivered.
 - **`mount(host, target)`**: mounts a `View`, `Node`, or falsy target into `Element | ShadowRoot | DocumentFragment | Comment` and returns an idempotent `ManagedDisposer` (supports `using`, portals `s.use(mount(document.body, Dialog()))`, and React `useEffect(() => mount(ref.current!, App()), [])`). Control-flow `View`s clean up dynamically without pinning initial nodes.
 - **`isView(value)`**: runtime type guard for `View<Node>`.
 
@@ -168,9 +168,9 @@ unmount();
 
 All return a `Disposer` and have zero peer runtime dependencies:
 
-- **`listen(target, type, fn, opts?)`**: typed `addEventListener` / `removeEventListener` cleanup for `Window`, `Document`, `HTMLElement`, `SVGElement`, `MediaQueryList`, or `EventTarget`.
+- **`listen(target, type, fn, opts?)`**: typed `addEventListener` / `removeEventListener` cleanup for `Window`, `Document`, `HTMLElement`, `SVGElement`, `MediaQueryList`, `AbortSignal`, `VisualViewport`, `ShadowRoot`, `WebSocket`, and `EventSource`. Other `EventTarget` instances and custom event names use the generic listener signature.
 - **`trackFocus(el, onChange)`**: flicker-free subtree focus tracking (including Shadow DOM).
-- **`trackSize(el, onResize, opts?)`**: shared per-`box` `ResizeObserver` forwarding native `ResizeObserverEntry`.
+- **`trackSize(el, onResize, opts?)`**: shared per-`box` `ResizeObserver` forwarding native `ResizeObserverEntry`. Disposal cancels pending callbacks in the current delivery.
 - **`trackPointerDrag(el, { onStart?, onMove, onEnd? })`**: element-scoped pointer drag tracking with `setPointerCapture` (`window` fallback), `pointerId`/`buttons` checks, and automatic teardown.
 - **`trackDragOver(target, { onEnter?, onOver?, onLeave?, onDrop? })`**: nested-safe HTML5 drag-and-drop enter/leave depth counter.
 
@@ -219,7 +219,7 @@ class MyCounter extends HTMLElement {
 - **Deterministic tests**: call `flush()` from `@embra/reactivity` after writes, wrap runs in `trackLeaks()`, and inspect hierarchy with `formatTree(rootScope)` from `@embra/disposable/debug`.
 - **Dev-only guards (pruned to 0 B in production)**:
   - `el()` / `svg()` reject arrays, raw `View`s, `Readable`s (in props or any child slot), and legacy v2 keys (`class`/`on`/`ref`).
-  - `bindText()` rejects `Element`s with multiple or non-text children; `bindAttr()` rejects booleans on `aria-*`; `bindClassToggle()` rejects empty tokens.
+  - `bindText()` rejects `Element`s with multiple or non-text children; `el()` attrs, `svg()`, and `bindAttr()` reject booleans on `aria-*`; `bindClassToggle()` rejects empty tokens.
   - `ViewScope` throws when registering on an outer `s` inside a nested `view`/`when`/`match`/`each`, when mutating `s` after setup returns (create `scopeOne()`/`scopeSet()`/`scopeMap()` during setup for dynamic post-mount resources), or when passing a non-`View` to `s.view()`.
   - `each()` rejects duplicate keys, non-`Readable` collections (reminding to pass `collection.$`), and top-level control-flow `View`s as row roots.
   - `mount()` and branch renderers reject detached `Comment` anchors, raw control-flow `DocumentFragment`s without their `View`, and manually mixed `DocumentFragment`s containing control-flow anchors.

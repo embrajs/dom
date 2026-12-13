@@ -1,5 +1,31 @@
 import type { Disposer } from "@embra/disposable";
 
+type TypedListener<T extends EventTarget, Events> = <K extends keyof Events>(
+  target: T,
+  type: K,
+  listener: (event: Events[K]) => void,
+  options?: boolean | AddEventListenerOptions,
+) => Disposer;
+
+type GenericListener = (
+  target: EventTarget,
+  type: string,
+  listener: EventListenerOrEventListenerObject,
+  options?: boolean | AddEventListenerOptions,
+) => Disposer;
+
+type Listen = TypedListener<Window, WindowEventMap> &
+  TypedListener<Document, DocumentEventMap> &
+  TypedListener<HTMLElement, HTMLElementEventMap> &
+  TypedListener<SVGElement, SVGElementEventMap> &
+  TypedListener<MediaQueryList, MediaQueryListEventMap> &
+  TypedListener<AbortSignal, AbortSignalEventMap> &
+  TypedListener<VisualViewport, VisualViewportEventMap> &
+  TypedListener<ShadowRoot, ShadowRootEventMap> &
+  TypedListener<WebSocket, WebSocketEventMap> &
+  TypedListener<EventSource, EventSourceEventMap> &
+  GenericListener;
+
 /**
  * Registers a DOM event listener on `target` and returns an idempotent cleanup function
  * that removes it. Composes directly into `@embra/disposable` (`scope.use(listen(...))`).
@@ -23,55 +49,15 @@ import type { Disposer } from "@embra/disposable";
  * }));
  * ```
  *
+ * @function
  * @category Events & Observers
  */
-export function listen<K extends keyof WindowEventMap>(
-  target: Window,
-  type: K,
-  listener: (event: WindowEventMap[K]) => void,
-  options?: boolean | AddEventListenerOptions,
-): Disposer;
-/** Registers a typed `Document` event listener and returns a removal disposer. @category Events & Observers */
-export function listen<K extends keyof DocumentEventMap>(
-  target: Document,
-  type: K,
-  listener: (event: DocumentEventMap[K]) => void,
-  options?: boolean | AddEventListenerOptions,
-): Disposer;
-/** Registers a typed `HTMLElement` event listener and returns a removal disposer. @category Events & Observers */
-export function listen<K extends keyof HTMLElementEventMap>(
-  target: HTMLElement,
-  type: K,
-  listener: (event: HTMLElementEventMap[K]) => void,
-  options?: boolean | AddEventListenerOptions,
-): Disposer;
-/** Registers a typed `SVGElement` event listener and returns a removal disposer. @category Events & Observers */
-export function listen<K extends keyof SVGElementEventMap>(
-  target: SVGElement,
-  type: K,
-  listener: (event: SVGElementEventMap[K]) => void,
-  options?: boolean | AddEventListenerOptions,
-): Disposer;
-/** Registers a typed `MediaQueryList` event listener and returns a removal disposer. @category Events & Observers */
-export function listen<K extends keyof MediaQueryListEventMap>(
-  target: MediaQueryList,
-  type: K,
-  listener: (event: MediaQueryListEventMap[K]) => void,
-  options?: boolean | AddEventListenerOptions,
-): Disposer;
-/** Registers an event listener on a generic `EventTarget` and returns a removal disposer. @category Events & Observers */
-export function listen(
-  target: EventTarget,
-  type: string,
-  listener: EventListenerOrEventListenerObject,
-  options?: boolean | AddEventListenerOptions,
-): Disposer;
-export function listen(
+export const listen: Listen = (
   target: EventTarget,
   type: string,
   listener: ((event: any) => void) | EventListenerObject,
   options?: boolean | AddEventListenerOptions,
-): Disposer {
-  target.addEventListener(type, listener as EventListenerOrEventListenerObject, options);
-  return () => target.removeEventListener(type, listener as EventListenerOrEventListenerObject, options);
-}
+) => {
+  target.addEventListener(type, listener, options);
+  return () => target.removeEventListener(type, listener, options);
+};

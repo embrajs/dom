@@ -68,7 +68,6 @@ function getDeepActiveElement(doc: Document): Element | null {
 export function trackFocus(el: Element, onChange: (focused: boolean) => void): Disposer {
   let focused = containsNode(el, getDeepActiveElement(el.ownerDocument));
   let pendingBlur = false;
-  let disposed = false;
 
   const stopIn = listen(el, "focusin", () => {
     pendingBlur = false;
@@ -93,7 +92,7 @@ export function trackFocus(el: Element, onChange: (focused: boolean) => void): D
     if (!pendingBlur) {
       pendingBlur = true;
       queueMicrotask(() => {
-        if (disposed || !pendingBlur) {
+        if (!pendingBlur) {
           return;
         }
         pendingBlur = false;
@@ -106,7 +105,7 @@ export function trackFocus(el: Element, onChange: (focused: boolean) => void): D
   });
 
   return () => {
-    disposed = true;
+    pendingBlur = false;
     stopIn();
     stopOut();
   };
@@ -118,7 +117,8 @@ export function trackFocus(el: Element, onChange: (focused: boolean) => void): D
  *
  * Automatically disconnects and releases the shared observer once the last element in a bucket
  * is unobserved, and delivers the latest cached entry asynchronously when multiple callbacks
- * observe the same `(el, box)` pair.
+ * observe the same `(el, box)` pair. Disposing a subscription also cancels pending callbacks
+ * in the current delivery.
  *
  * @param el - Target element to observe.
  * @param onResize - Callback receiving the native `ResizeObserverEntry`.
@@ -168,6 +168,7 @@ export function trackSize(el: Element, onResize: ResizeCallback, options?: Resiz
     buckets[box] = bucket;
   }
 
+  let callback: ResizeCallback | undefined = onResize;
   let rec = bucket.map_.get(el);
   if (!rec) {
     rec = { cbs_: [onResize], last_: undefined };
@@ -175,25 +176,26 @@ export function trackSize(el: Element, onResize: ResizeCallback, options?: Resiz
     bucket.count_++;
     bucket.obs_.observe(el, options);
   } else {
-    rec.cbs_.push(onResize);
+    // Earlier callbacks can dispose later subscriptions during snapshot delivery.
+    callback = (entry) => {
+      if (callback) {
+        onResize(entry);
+      }
+    };
+    rec.cbs_.push(callback);
     const cached = rec.last_;
     if (cached) {
-      queueMicrotask(() => {
-        if (active) {
-          onResize(cached);
-        }
-      });
+      queueMicrotask(() => callback?.(cached));
     }
   }
 
-  let active = true;
   return () => {
-    if (!active) {
+    if (!callback) {
       return;
     }
-    active = false;
     const cbs = rec.cbs_;
-    cbs.splice(cbs.indexOf(onResize), 1);
+    cbs.splice(cbs.indexOf(callback), 1);
+    callback = undefined;
     if (cbs.length === 0) {
       bucket.map_.delete(el);
       bucket.obs_.unobserve(el);
@@ -256,12 +258,10 @@ export function trackPointerDrag(target: Element, handlers: PointerDragHandlers)
     stopDrag?.();
 
     const { pointerId, buttons: initialButtons } = down;
-    let captured = false;
     let source: EventTarget = target;
 
     try {
       target.setPointerCapture(pointerId);
-      captured = true;
     } catch {
       source = target.ownerDocument.defaultView ?? window;
     }
@@ -272,7 +272,7 @@ export function trackPointerDrag(target: Element, handlers: PointerDragHandlers)
       stopUp();
       stopCancel();
       stopLost?.();
-      if (captured) {
+      if (source === target) {
         try {
           target.releasePointerCapture(pointerId);
         } catch {
@@ -281,33 +281,23 @@ export function trackPointerDrag(target: Element, handlers: PointerDragHandlers)
       }
     };
 
-    const finish = (e: PointerEvent) => {
-      cleanup();
-      handlers.onEnd?.(e);
-    };
-
-    const stopMove = listen(source, "pointermove", (raw) => {
+    const onPointer = (raw: Event) => {
       const e = raw as PointerEvent;
       if (e.pointerId !== pointerId) {
         return;
       }
-      if (e.buttons !== initialButtons) {
-        finish(e);
-        return;
-      }
-      handlers.onMove(e);
-    });
-
-    const onEndEvent = (raw: Event) => {
-      const e = raw as PointerEvent;
-      if (e.pointerId === pointerId) {
-        finish(e);
+      if (e.type === "pointermove" && e.buttons === initialButtons) {
+        handlers.onMove(e);
+      } else {
+        cleanup();
+        handlers.onEnd?.(e);
       }
     };
 
-    const stopUp = listen(source, "pointerup", onEndEvent);
-    const stopCancel = listen(source, "pointercancel", onEndEvent);
-    const stopLost = captured ? listen(target, "lostpointercapture", onEndEvent) : null;
+    const stopMove = listen(source, "pointermove", onPointer);
+    const stopUp = listen(source, "pointerup", onPointer);
+    const stopCancel = listen(source, "pointercancel", onPointer);
+    const stopLost = source === target ? listen(target, "lostpointercapture", onPointer) : null;
 
     stopDrag = cleanup;
   });

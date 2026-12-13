@@ -682,7 +682,7 @@ describe("each", () => {
       ).toThrow("row boom");
       expect(cleaned).toEqual(["bad", "ok"]);
 
-      // Update throw on newly added row disposes only the failing row's partial scope
+      // A failed update releases all new rows and preserves existing rows for retry.
       const live$ = writable(["a"]);
       const liveCleaned: string[] = [];
       const host = el("ul");
@@ -701,11 +701,17 @@ describe("each", () => {
           },
         ),
       );
-      live$.set(["a", "fail"]);
+      const original = host.firstChild;
+      live$.set(["b", "a", "fail"]);
       expect(() => flush()).toThrow("update row boom");
-      expect(liveCleaned).toEqual(["fail"]);
+      expect(liveCleaned).toEqual(["fail", "b"]);
+      expect(host.textContent).toBe("a");
+      live$.set(["a", "b"]);
+      flush();
+      expect(host.firstChild).toBe(original);
+      expect(host.textContent).toBe("ab");
       unmount();
-      expect(liveCleaned).toEqual(["fail", "a"]);
+      expect(liveCleaned).toEqual(["fail", "b", "a", "b"]);
     });
 
     expect(report.leaks).toEqual([]);
@@ -739,6 +745,7 @@ describe("each", () => {
         each(
           writable(["a"]),
           (k) => k,
+          // @ts-expect-error Dynamic fragments cannot serve as stable row roots.
           () => when(show$, () => el("span", "bad")),
         ),
       ).toThrow(/each\(\) row renderer cannot return a control-flow View/);
@@ -747,6 +754,7 @@ describe("each", () => {
         each(
           writable(["a"]),
           (k) => k,
+          // @ts-expect-error Dynamic fragments cannot serve as stable row roots.
           (s) => s.view(when(show$, () => el("span", "bad"))),
         ),
       ).toThrow(/each\(\) row renderer cannot return a control-flow View/);

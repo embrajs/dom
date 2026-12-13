@@ -83,7 +83,7 @@ describe("bindText", () => {
 });
 
 describe("bindProp", () => {
-  it("syncs writable DOM properties with equality guard for SSR, read-only inputs, progress, and options", () => {
+  it("syncs writable DOM properties and skips equal writes on SSR buttons and read-only inputs", () => {
     const btn = el("button", { disabled: true });
     const setDisabled = vi.spyOn(HTMLButtonElement.prototype, "disabled", "set");
     const disabled$ = writable(true);
@@ -107,16 +107,6 @@ describe("bindProp", () => {
     stopInput();
     setVal.mockRestore();
 
-    // <progress> numeric value
-    const pct$ = writable(25);
-    const progress = el("progress", { max: 100 });
-    const stopProg = bindProp(progress, "value", pct$);
-    expect(progress.value).toBe(25);
-    pct$.set(80);
-    flush();
-    expect(progress.value).toBe(80);
-    stopProg();
-
     // Compile-time checks: className and innerHTML are rejected on bindProp
     const str$ = writable("x");
     // @ts-expect-error className excluded from WritableDomProp
@@ -128,6 +118,20 @@ describe("bindProp", () => {
 });
 
 describe("bindAttr", () => {
+  it("distinguishes zero progress from indeterminate progress", () => {
+    const progress = el("progress", { max: 100 });
+    const percent$ = writable<number | null>(0);
+    const stop = bindAttr(progress, "value", percent$);
+    expect(progress.position).toBe(0);
+    percent$.set(80);
+    flush();
+    expect(progress.position).toBe(0.8);
+    percent$.set(null);
+    flush();
+    expect(progress.position).toBe(-1);
+    stop();
+  });
+
   it("syncs attributes on HTML and SVG, skips matching SSR writes, and validates aria-* booleans in dev", () => {
     const div = el("div", { attrs: { "data-state": "open" } });
     const setSpy = vi.spyOn(div, "setAttribute");
@@ -198,7 +202,6 @@ describe("bindStyle", () => {
   it("syncs standard and custom CSS properties on HTML and SVG without redundant SSR writes", () => {
     const div = el("div", { style: { color: "red", "--gap": "8px" } });
     const setPropSpy = vi.spyOn(div.style, "setProperty");
-    const rmPropSpy = vi.spyOn(div.style, "removeProperty");
 
     const color$ = writable<string | null | undefined>("red");
     const gap$ = writable<string | null | undefined>("8px");
@@ -219,12 +222,11 @@ describe("bindStyle", () => {
     flush();
     expect(div.style.color).toBe("");
     expect(div.style.getPropertyValue("--gap")).toBe("");
-    expect(rmPropSpy).toHaveBeenCalledWith("--gap");
+    expect(div.style.length).toBe(0);
 
     stopColor();
     stopGap();
     setPropSpy.mockRestore();
-    rmPropSpy.mockRestore();
 
     // Works on SVGElement
     const rect = svg("rect");

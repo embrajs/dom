@@ -208,12 +208,35 @@ export interface ViewScope extends Scope {
   view<T extends Node>(view: View<T> | null | undefined | false): T | null;
 }
 
+// Type-only marker for roots whose children can change after insertion.
+declare const dynamicRoot: unique symbol;
+
 /**
- * Valid return value of a {@link when}, {@link match}, or {@link each} branch callback.
+ * A control-flow fragment whose children may change after insertion.
+ * Use a stable wrapper element when rendering it inside an {@link each} row.
+ *
+ * @category Types
+ */
+export interface DynamicFragment extends DocumentFragment {
+  readonly [dynamicRoot]: true;
+}
+
+/**
+ * Valid return value of a {@link when} or {@link match} branch callback.
  *
  * @category Types
  */
 export type BranchResult = Node | View<Node> | null | undefined | false;
+
+type StaticRoot = Node & { readonly [dynamicRoot]?: never };
+
+/**
+ * Valid return value of an {@link each} row callback: a static root `Node` or {@link View}
+ * (excluding {@link DynamicFragment} and `View<DynamicFragment>`), or a falsy value to render nothing.
+ *
+ * @category Types
+ */
+export type RowResult = StaticRoot | View<StaticRoot> | null | undefined | false;
 
 /**
  * Value narrowed by {@link when} — excludes `null`, `undefined`, and `false` while preserving `0` and `""`.

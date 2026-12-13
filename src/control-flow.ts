@@ -1,7 +1,7 @@
 import { type Disposer, type ScopeOptions, scope, scopeMap, scopeOne } from "@embra/disposable";
 import { isReadable, type Owned, type Readable, type Writable, writable } from "@embra/reactivity";
-import { isView, toNodes } from "./shared";
-import type { BranchResult, Present, View, ViewScope } from "./types";
+import { isView, removeNodes, toNodes } from "./shared";
+import type { BranchResult, DynamicFragment, Present, RowResult, View, ViewScope } from "./types";
 import {
   createViewScope,
   dev_adoptedDynamicFrags,
@@ -30,12 +30,6 @@ const dev_matchOpt: ScopeOptions = { name: "match" };
 const dev_eachOpt: ScopeOptions = { name: "each" };
 const dev_branchOpt: ScopeOptions = { name: "branch" };
 const dev_rowOpt: ScopeOptions = { name: "row" };
-
-function removeNodes(nodes: ChildNode[]): void {
-  for (const node of nodes) {
-    node.remove();
-  }
-}
 
 function dev_assertEachRoot(result: BranchResult): void {
   if (result) {
@@ -83,8 +77,8 @@ function mountSwitch(
   cases: Record<any, ((...args: any[]) => BranchResult) | undefined>,
   getKey?: (val: any) => any,
   devOpt?: ScopeOptions,
-): View<DocumentFragment> {
-  const frag = document.createDocumentFragment();
+): View<DynamicFragment> {
+  const frag = document.createDocumentFragment() as DynamicFragment;
   const anchor = document.createComment(__DEV__ ? (devOpt?.name as string) : "");
   frag.append(anchor);
   dynamicFrags.add(frag);
@@ -164,7 +158,7 @@ export function when<T>(
   source$: Readable<T>,
   render: (s: ViewScope, value$: Readable<Present<T>>) => BranchResult,
   fallback?: (s: ViewScope) => BranchResult,
-): View<DocumentFragment> {
+): View<DynamicFragment> {
   const cases = { true: render, false: fallback };
   return __DEV__ ? mountSwitch(source$, cases, isPresent, dev_whenOpt) : mountSwitch(source$, cases, isPresent);
 }
@@ -183,7 +177,7 @@ export function when<T>(
 export function match<K extends string | number | null | undefined>(
   source$: Readable<K>,
   cases: Partial<Record<Exclude<K, null | undefined>, (s: ViewScope) => BranchResult>>,
-): View<DocumentFragment>;
+): View<DynamicFragment>;
 /**
  * Renders one of several branches selected by a discriminant property name `key` on `source$`
  * (clears the branch when `source$` is `null` or `undefined`), automatically narrowing `value$`
@@ -200,8 +194,8 @@ export function match<T, K extends keyof NonNullable<T>>(
       value$: Readable<Extract<NonNullable<T>, Record<K, P>>>,
     ) => BranchResult;
   },
-): View<DocumentFragment>;
-export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any): View<DocumentFragment> {
+): View<DynamicFragment>;
+export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any): View<DynamicFragment> {
   const cases = maybeCases ?? keyOrCases;
   const getKey = maybeCases === undefined ? undefined : (val: any) => (val == null ? val : val[keyOrCases]);
   return __DEV__ ? mountSwitch(source$, cases, getKey, dev_matchOpt) : mountSwitch(source$, cases, getKey);
@@ -216,6 +210,9 @@ export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any)
  * Reordering connected sibling nodes uses native `parent.moveBefore` when available to preserve
  * focus, iframe, and Custom Element state, falling back to `cursor.before`.
  *
+ * If iteration or rendering throws, new rows created during that update are disposed.
+ * Existing rows retain their identity and any item or index updates already delivered.
+ *
  * Note: For `ReactiveMap.$`, each iteration yields fresh `[key, value]` tuples; consider storing
  * entries in a `ReactiveList` if avoiding per-update tuple allocation matters on hot lists.
  *
@@ -229,15 +226,15 @@ export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any)
 export function each<T, K extends string | number>(
   source$: Readable<Iterable<T>>,
   keyFn: (item: T) => K,
-  render: (s: ViewScope, item$: Readable<T>, index$: Readable<number>) => BranchResult,
-): View<DocumentFragment> {
+  render: (s: ViewScope, item$: Readable<T>, index$: Readable<number>) => RowResult,
+): View<DynamicFragment> {
   if (__DEV__ && !isReadable(source$)) {
     throw new TypeError(
       "each() expects a Readable<Iterable<T>>. For ReactiveList / ReactiveSet / ReactiveMap, pass `collection.$` instead of the collection itself.",
     );
   }
 
-  const frag = document.createDocumentFragment();
+  const frag = document.createDocumentFragment() as DynamicFragment;
   const anchor = document.createComment(__DEV__ ? "each" : "");
   frag.append(anchor);
   dynamicFrags.add(frag);
@@ -255,41 +252,50 @@ export function each<T, K extends string | number>(
       source$.subscribe((items) => {
         const nextEntries: KeyedEntry<T>[] = [];
         const run = ++gen;
-        let i = 0;
-
-        for (const item of items) {
-          const key = keyFn(item);
-          let entry = entries.get(key) as KeyedEntry<T> | undefined;
-          if (entry) {
-            if (__DEV__ && entry.gen_ === run) {
-              throw new Error(`Duplicate key in each: ${String(key)}`);
+        // New keys append in insertion order. Defer removals until all rows render.
+        let previousSize = entries.size;
+        try {
+          for (const item of items) {
+            const i = nextEntries.length;
+            const key = keyFn(item);
+            let entry = entries.get(key) as KeyedEntry<T> | undefined;
+            if (entry) {
+              if (__DEV__ && entry.gen_ === run) {
+                throw new Error(`Duplicate key in each: ${String(key)}`);
+              }
+              entry.gen_ = run;
+              entry.item_.set(item);
+              entry.index_.set(i);
+            } else {
+              const sub = __DEV__ ? createViewScope(dev_rowOpt) : createViewScope();
+              try {
+                const item_ = sub.use(writable(item));
+                const index_ = sub.use(writable(i));
+                const res = __DEV__
+                  ? dev_runInBranchScope(sub, () => render(sub, item_, index_))
+                  : render(sub, item_, index_);
+                if (__DEV__) {
+                  dev_assertEachRoot(res);
+                }
+                const nodes_ = mountBranchNodes(res, sub);
+                if (__DEV__) {
+                  dev_sealSetupScope(sub);
+                }
+                entry = entries.use(key, { item_, index_, nodes_, gen_: run, dispose: sub.dispose });
+              } catch (err) {
+                sub.dispose();
+                throw err;
+              }
             }
-            entry.gen_ = run;
-            entry.item_.set(item);
-            entry.index_.set(i);
-          } else {
-            const sub = __DEV__ ? createViewScope(dev_rowOpt) : createViewScope();
-            try {
-              const item_ = sub.use(writable(item));
-              const index_ = sub.use(writable(i));
-              const res = __DEV__
-                ? dev_runInBranchScope(sub, () => render(sub, item_, index_))
-                : render(sub, item_, index_);
-              if (__DEV__) {
-                dev_assertEachRoot(res);
-              }
-              const nodes_ = mountBranchNodes(res, sub);
-              if (__DEV__) {
-                dev_sealSetupScope(sub);
-              }
-              entry = entries.use(key, { item_, index_, nodes_, gen_: run, dispose: sub.dispose });
-            } catch (err) {
-              sub.dispose();
-              throw err;
+            nextEntries.push(entry);
+          }
+        } catch (err) {
+          for (const key of entries.keys()) {
+            if (previousSize-- <= 0) {
+              entries.flush(key);
             }
           }
-          nextEntries.push(entry);
-          i++;
+          throw err;
         }
 
         if (entries.size > nextEntries.length) {

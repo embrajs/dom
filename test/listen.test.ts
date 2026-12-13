@@ -39,6 +39,26 @@ describe("listen", () => {
     expect(count).toBe(1);
   });
 
+  it("infers socket messages and supports listener objects for custom events", () => {
+    const socket = new EventTarget() as WebSocket;
+    const messages: string[] = [];
+    const stop = listen(socket, "message", (event) => {
+      expectTypeOf(event).toEqualTypeOf<MessageEvent>();
+      messages.push(event.data);
+    });
+    const stopCustom = listen(socket, "ready", {
+      handleEvent(event) {
+        messages.push(event.type);
+      },
+    });
+    socket.dispatchEvent(new MessageEvent("message", { data: "hello" }));
+    socket.dispatchEvent(new Event("ready"));
+    stop();
+    stopCustom();
+    socket.dispatchEvent(new Event("ready"));
+    expect(messages).toEqual(["hello", "ready"]);
+  });
+
   it("infers MediaQueryListEvent on MediaQueryList targets", () => {
     const mql = new EventTarget() as MediaQueryList;
     let calls = 0;

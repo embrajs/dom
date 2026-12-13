@@ -1,6 +1,6 @@
 import type { Disposer } from "@embra/disposable";
 import type { Readable, Writable } from "@embra/reactivity";
-import { setStyle } from "./shared";
+import { dev_assertAttr, setStyle } from "./shared";
 import type { AttrValue, StyleProp, StyleValue, WritableDomProp } from "./types";
 
 const EMPTY_TOKENS: readonly string[] = [];
@@ -49,11 +49,13 @@ export function bindText(node: Element | Text, value$: Readable<string | number 
  *
  * Use `bindProp` for one-way reactive properties such as `disabled`, `hidden`, `open`, `tabIndex`,
  * `indeterminate`, as well as read-only form controls (`bindProp(input, "value", readonly$)`,
- * `bindProp(checkbox, "checked", readonly$)`), `<progress>` (`value`), `<option>` (`value` / `selected`),
+ * `bindProp(checkbox, "checked", readonly$)`), `<option>` (`value` / `selected`),
  * and `<input type="radio">` groups (`checked`). Equality skipping preserves caret position on
  * read-only inputs and avoids redundant SSR hydration writes.
  *
  * Notes:
+ * - Use {@link bindAttr} when attribute presence matters. For example, `progress.value`
+ *   reads as zero both at 0% and when the `value` attribute is absent.
  * - For relative URL properties (`a.href`, `img.src`, `iframe.src`), DOM property getters return
  *   resolved absolute URLs; prefer {@link bindAttr} to compare raw attribute strings.
  * - Reading layout-dependent properties (e.g. `scrollTop`) may force a style/layout flush.
@@ -85,6 +87,9 @@ export function bindProp<T extends Element, K extends WritableDomProp<T>>(
  * are written as strings. Reads `el.getAttribute(name)` once at setup so matching SSR attributes
  * skip writes and subsequent updates diff in JS. Disposing only unsubscribes without reverting DOM.
  *
+ * Use `bindAttr(progress, "value", percent$)` for `<progress>`. Zero sets a determinate
+ * value and `null` removes the attribute for indeterminate progress.
+ *
  * In development builds, throws if a boolean is passed for an `aria-*` attribute (ARIA attributes
  * require `"true"` / `"false"` strings rather than attribute removal).
  *
@@ -98,10 +103,8 @@ export function bindProp<T extends Element, K extends WritableDomProp<T>>(
 export function bindAttr(el: Element, name: string, value$: Readable<AttrValue>): Disposer {
   let prev = el.getAttribute(name);
   return value$.subscribe((v) => {
-    if (__DEV__ && typeof v === "boolean" && name.startsWith("aria-")) {
-      throw new TypeError(
-        `bindAttr() received boolean ${String(v)} for "${name}". ARIA attributes require string values ("true" / "false"), not booleans.`,
-      );
+    if (__DEV__) {
+      dev_assertAttr(name, v);
     }
     const next = v == null || v === false ? null : v === true ? "" : String(v);
     if (next !== prev) {
@@ -119,7 +122,7 @@ export function bindAttr(el: Element, name: string, value$: Readable<AttrValue>)
  * Binds a single inline CSS property or `--custom-property` on `el.style` to a reactive `Readable`.
  *
  * Only explicit CSS strings are accepted (no implicit `number -> px`); `null`, `undefined`, or `""`
- * clears the property (calling `removeProperty` for `--custom-properties`). Reads the existing inline
+ * clears the property. Reads the existing inline
  * value once at setup to skip matching SSR writes. Disposing only unsubscribes without reverting DOM.
  *
  * @param el - Target `HTMLElement` or `SVGElement`.
@@ -161,14 +164,12 @@ export function bindClass(el: Element, tokens$: Readable<string | null | undefin
   return tokens$.subscribe((raw) => {
     const trimmed = raw ? raw.trim() : "";
     const next = trimmed ? trimmed.split(/\s+/) : EMPTY_TOKENS;
-    for (let i = 0; i < prev.length; i++) {
-      const t = prev[i];
+    for (const t of prev) {
       if (!next.includes(t)) {
         list.toggle(t, false);
       }
     }
-    for (let i = 0; i < next.length; i++) {
-      const t = next[i];
+    for (const t of next) {
       if (!prev.includes(t)) {
         list.toggle(t, true);
       }
@@ -203,8 +204,8 @@ export function bindClassToggle(el: Element, token: string, active$: Readable<bo
   return active$.subscribe((v) => {
     const on = Boolean(v);
     if (tokens) {
-      for (let i = 0; i < tokens.length; i++) {
-        list.toggle(tokens[i], on);
+      for (const t of tokens) {
+        list.toggle(t, on);
       }
     } else {
       list.toggle(trimmed, on);
@@ -223,7 +224,7 @@ export function bindClassToggle(el: Element, token: string, active$: Readable<bo
  * - Immediate DOM snap-back when a custom setter (e.g. `withSetter`) rejects or normalizes input.
  * - Subscribes before attaching DOM listeners so an initial signal error never leaks listeners.
  *
- * For one-way / read-only `Readable` form values, `<progress>`, or `<option>`, use
+ * For one-way / read-only `Readable` form values or `<option>`, use
  * {@link bindProp} (`bindProp(input, "value", readonly$)`). On a `<select>` whose `<option>`s are
  * populated dynamically (e.g. via {@link each}), bind after the options are mounted or re-sync when
  * options change. Disposing unsubscribes and removes DOM listeners without reverting `el.value`.

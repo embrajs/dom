@@ -180,6 +180,19 @@ describe("trackSize", () => {
     globalThis.ResizeObserver = origResizeObserver;
   });
 
+  it("skips subscriptions disposed by an earlier resize callback in the same delivery", () => {
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    const target = el("div");
+    const resize = vi.fn();
+    const stopFirst = trackSize(target, () => stopSecond());
+    const stopSecond = trackSize(target, resize);
+    const stopThird = trackSize(target, resize);
+    MockResizeObserver.instances[0].trigger([makeResizeEntry(target, 100, 50)]);
+    expect(resize).toHaveBeenCalledTimes(1);
+    stopFirst();
+    stopThird();
+  });
+
   it("shares ResizeObserver per box bucket, forwards entries, caches for duplicate observers, and cleans up", async () => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
 

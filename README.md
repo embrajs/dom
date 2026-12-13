@@ -102,10 +102,10 @@ const select = el(
 Every binding takes a real native DOM target and returns a `Disposer`. Disposing unsubscribes and removes DOM listeners without reverting the current DOM value.
 
 - `bindText(node, value$)`: updates `node.textContent` on `Element` or `Text` with setup caching to skip matching SSR writes.
-- `bindProp(el, key, value$)`: writes writable DOM properties with equality skipping (`disabled`, `open`, `hidden`, read-only `<input>` / `<progress>` / `<option>`, `<input type="radio">`).
-- `bindAttr(el, name, value$)`: sets/removes HTML or SVG attributes (`false`/`null`/`undefined` removes; `true` sets `""`).
+- `bindProp(el, key, value$)`: writes writable DOM properties with equality skipping (`disabled`, `open`, `hidden`, read-only `<input>` / `<option>`, `<input type="radio">`).
+- `bindAttr(el, name, value$)`: sets/removes HTML or SVG attributes (`false`/`null`/`undefined` removes; `true` sets `""`). Use `bindAttr(progress, "value", percent$)` to distinguish 0% (`0`) from indeterminate progress (`null`).
 - `bindStyle(el, prop, value$)`: binds a single camelCase CSS property or `--custom-property` (explicit CSS strings only).
-- `bindClass(el, tokens$)` & `bindClassToggle(el, token, active$)`: incrementally toggle tokens on `el.classList` (HTML & SVG, supporting multi-token Tailwind groups) without clobbering static classes.
+- `bindClass(el, tokens$)` & `bindClassToggle(el, token, active$)`: incrementally toggle tokens on `el.classList` (HTML & SVG, supporting multi-token Tailwind groups) without clobbering unrelated classes. Keep managed tokens disjoint from static classes and other bindings.
 - `bindValue(el, value$)` & `bindChecked(el, checked$)`: strictly `Writable`-backed synchronous two-way bindings on `<input>`, `<textarea>`, and `<select>` with IME protection and `withSetter` snap-back.
 
 ```ts
@@ -150,7 +150,7 @@ const unmount = mount(document.body, DigitsField());
 
 - `when(source$, (s, value$) => ..., fallback?)`: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` stay mounted), updating `value$` in place without rebuilding DOM.
 - `match(key$, cases)` / `match(source$, key, cases)`: switches on primitive keys or tagged union discriminants (both clear the branch on `null`/`undefined`) and narrows `value$` per case.
-- `each(source$, keyFn, (s, item$, index$) => ...)`: renders any `Readable<Iterable<T>>` (arrays, `ReactiveList.$`, `ReactiveSet.$`, `ReactiveMap.$`), reusing per-key DOM nodes and using native `moveBefore` when available.
+- `each(source$, keyFn, (s, item$, index$) => ...)`: renders any `Readable<Iterable<T>>` (arrays, `ReactiveList.$`, `ReactiveSet.$`, `ReactiveMap.$`), reusing per-key DOM nodes and using native `moveBefore` when available. Each row needs a stable root. Wrap nested control flow in an element such as `el("li", s.view(when(...)))`.
 
 ```ts
 import { derived, reactiveList, writable } from "@embra/reactivity";
@@ -245,7 +245,7 @@ const unmount = mount(document.body, App());
 
 - `listen(target, type, fn, opts?)`: typed event listener cleanup.
 - `trackFocus(el, onChange)`: flicker-free subtree focus tracking (including Shadow DOM).
-- `trackSize(el, onResize, opts?)`: shared per-`box` `ResizeObserver` delivering native `ResizeObserverEntry`.
+- `trackSize(el, onResize, opts?)`: shared per-`box` `ResizeObserver` delivering native `ResizeObserverEntry`. Disposing a subscription cancels pending callbacks in the current delivery.
 - `trackPointerDrag(el, { onStart?, onMove, onEnd? })`: element-scoped pointer-capture drag tracking.
 - `trackDragOver(target, { onEnter?, onOver?, onLeave?, onDrop? })`: nested-safe HTML5 drag-and-drop boundary tracking.
 
@@ -359,7 +359,7 @@ export function WidgetHost() {
 ## Design Contracts
 
 - **Explicit `Readable` / `Writable` only**: Bindings never accept `() => T` thunks or wrap values in `Proxy`; derive with `derived()` / `computed()`.
-- **Strict one-way vs two-way form contracts**: `bindValue` and `bindChecked` require `Writable` so read-only `Readable` boundaries cannot be silently mutated; use `bindProp` for read-only form controls, `<progress>`, `<option>`, and radio groups.
+- **Strict one-way vs two-way form contracts**: `bindValue` and `bindChecked` require `Writable` so read-only `Readable` boundaries cannot be silently mutated; use `bindProp` for read-only form controls, `<option>`, and radio groups.
 - **Explicit CSS strings**: Numeric style values are rejected by TypeScript to prevent accidental `px` suffixes on unitless CSS properties.
 - **Deterministic tests & fail-fast dev guards**: Duplicate keys, outer-scope leaks, post-setup scope mutations, `aria-*` boolean attributes, raw control-flow fragments, and invalid `el()` / `svg()` inputs throw immediately in development builds. Pair `flush()` from `@embra/reactivity` with `trackLeaks()` / `formatTree()` from `@embra/disposable/debug`.
 

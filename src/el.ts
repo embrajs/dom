@@ -85,7 +85,8 @@ function dev_assertSvgAttrs(attrs: Record<string, any>): void {
  * Applies static properties (excluding `value` and `checked`), appends non-falsy children
  * (`null`, `undefined`, and `false` are skipped; `0` is preserved), then applies deferred
  * `value` and `checked` so `<select value>`, `<input type="checkbox" checked>`, and
- * `<input type="range" value max>` initialize in the correct DOM order.
+ * `<input type="range" value max>` initialize in the correct DOM order. In development builds,
+ * `attrs` rejects booleans on `aria-*` attributes (pass `"true"` / `"false"` strings instead).
  *
  * @param tag - Standard HTML tag name or hyphenated custom element tag.
  * @param children - Static child nodes, strings, numbers, or skipped falsy values (`null | undefined | false`).
@@ -108,37 +109,34 @@ function dev_assertSvgAttrs(attrs: Record<string, any>): void {
 export function el<T extends TagName>(tag: T, ...children: ElChild[]): ElementOf<T>;
 /** Creates a static native `HTMLElement` with static properties and optional children. @category Elements */
 export function el<T extends TagName>(tag: T, props: ElProps<ElementOf<T>>, ...children: ElChild[]): ElementOf<T>;
-export function el(tag: string): HTMLElement {
+export function el(tag: string, first?: ElChild | Record<string, any>): HTMLElement {
   const node = document.createElement(tag);
   let start = 1;
   let props: Record<string, any> | undefined;
 
-  if (arguments.length > 1) {
-    const first = arguments[1];
-    if (typeof first === "object" && first !== null && !("nodeType" in first)) {
-      if (__DEV__) {
-        dev_assertChild(first, "el");
-        dev_assertElProps(first);
+  if (typeof first === "object" && first !== null && !("nodeType" in first)) {
+    if (__DEV__) {
+      dev_assertChild(first, "el");
+      dev_assertElProps(first);
+    }
+    props = first;
+    start = 2;
+    for (const key in props) {
+      const val = props[key];
+      if (val === undefined || key === "value" || key === "checked") {
+        continue;
       }
-      props = first;
-      start = 2;
-      for (const key in props) {
-        const val = props[key];
-        if (val === undefined || key === "value" || key === "checked") {
-          continue;
+      if (key === "style") {
+        const style = node.style;
+        for (const prop in val) {
+          setStyle(style, prop, val[prop]);
         }
-        if (key === "style") {
-          const style = node.style;
-          for (const prop in val) {
-            setStyle(style, prop, val[prop]);
-          }
-        } else if (key === "attrs") {
-          for (const attr in val) {
-            setAttr(node, attr, val[attr]);
-          }
-        } else {
-          (node as any)[key] = val;
+      } else if (key === "attrs") {
+        for (const attr in val) {
+          setAttr(node, attr, val[attr]);
         }
+      } else {
+        (node as any)[key] = val;
       }
     }
   }
@@ -171,7 +169,8 @@ export function el(tag: string): HTMLElement {
  *
  * Every key in `attrs` is applied via `setAttribute` / `removeAttribute` (`false`, `null`, and
  * `undefined` are omitted; `true` sets `""`; numbers convert to strings). Static `style` takes a
- * CSS string; use {@link bindStyle} for typed reactive styles.
+ * CSS string; use {@link bindStyle} for typed reactive styles. In development builds, rejects
+ * booleans on `aria-*` attributes (pass `"true"` / `"false"` strings instead).
  *
  * @param tag - Standard SVG tag name (e.g. `"svg"`, `"path"`, `"circle"`).
  * @param children - Static child nodes, strings, numbers, or skipped falsy values (`null | undefined | false`).
@@ -193,21 +192,18 @@ export function el(tag: string): HTMLElement {
 export function svg<T extends SvgTagName>(tag: T, ...children: ElChild[]): SvgElementOf<T>;
 /** Creates a static native `SVGElement` with SVG attributes and optional children. @category Elements */
 export function svg<T extends SvgTagName>(tag: T, attrs: SvgAttrs, ...children: ElChild[]): SvgElementOf<T>;
-export function svg(tag: string): SVGElement {
+export function svg(tag: string, first?: ElChild | Record<string, any>): SVGElement {
   const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
   let start = 1;
 
-  if (arguments.length > 1) {
-    const first = arguments[1];
-    if (typeof first === "object" && first !== null && !("nodeType" in first)) {
-      if (__DEV__) {
-        dev_assertChild(first, "svg");
-        dev_assertSvgAttrs(first);
-      }
-      start = 2;
-      for (const attr in first) {
-        setAttr(node, attr, first[attr]);
-      }
+  if (typeof first === "object" && first !== null && !("nodeType" in first)) {
+    if (__DEV__) {
+      dev_assertChild(first, "svg");
+      dev_assertSvgAttrs(first);
+    }
+    start = 2;
+    for (const attr in first) {
+      setAttr(node, attr, first[attr]);
     }
   }
 

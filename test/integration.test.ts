@@ -290,7 +290,7 @@ describe("integration: v3 CUJs", () => {
     expect(report.leaks).toEqual([]);
   });
 
-  it("CUJ 4: coordinates controlled form inputs (IME + withSetter + select + checkbox) with read-only bindProp projections", () => {
+  it("CUJ 4: coordinates controlled form inputs (IME + withSetter + select + checkbox) with read-only projections", () => {
     const report = trackLeaks(() => {
       const amount$ = writable("50");
       const digits$ = withSetter(amount$, (v: string) => amount$.set(v.replace(/\D/g, "")));
@@ -310,7 +310,7 @@ describe("integration: v3 CUJs", () => {
         bindValue(select, unit$),
         bindChecked(checkbox, agreed$),
         bindProp(roPreview, "value", preview$),
-        bindProp(progress, "value", progress$),
+        bindAttr(progress, "value", progress$),
       ]);
 
       expect(roPreview.value).toBe("50px");

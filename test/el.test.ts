@@ -4,6 +4,12 @@ import { el, svg, type View, view } from "../src";
 import { setDevMode } from "./setup";
 
 describe("el", () => {
+  it("requires explicit ARIA strings on HTML and SVG in development", () => {
+    expect(() => el("div", { attrs: { "aria-hidden": false } })).toThrow(/ARIA attributes require string/);
+    expect(() => svg("svg", { "aria-hidden": true })).toThrow(/ARIA attributes require string/);
+    expect(svg("svg", { "aria-hidden": "false" }).getAttribute("aria-hidden")).toBe("false");
+  });
+
   it("creates static HTML and custom elements with props, style, attrs, and children", () => {
     const empty = el("div");
     expect(empty).toBeInstanceOf(HTMLDivElement);

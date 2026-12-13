@@ -22,21 +22,36 @@ export function toNodes(node: Node): ChildNode[] {
 }
 
 /** @internal */
+export function removeNodes(nodes: ChildNode[]): void {
+  for (const node of nodes) {
+    node.remove();
+  }
+}
+
+/** @internal */
 export function setStyle(style: CSSStyleDeclaration, prop: string, value: StyleValue): void {
   const v = value ?? "";
   if (prop[0] === "-") {
-    if (v) {
-      style.setProperty(prop, v);
-    } else {
-      style.removeProperty(prop);
-    }
+    style.setProperty(prop, v);
   } else {
     (style as any)[prop] = v;
   }
 }
 
 /** @internal */
+export function dev_assertAttr(name: string, value: AttrValue): void {
+  if (typeof value === "boolean" && name.startsWith("aria-")) {
+    throw new TypeError(
+      `Received boolean ${String(value)} for "${name}". ARIA attributes require string values ("true" / "false"), not booleans.`,
+    );
+  }
+}
+
+/** @internal */
 export function setAttr(el: Element, attr: string, value: AttrValue): void {
+  if (__DEV__) {
+    dev_assertAttr(attr, value);
+  }
   if (value == null || value === false) {
     el.removeAttribute(attr);
   } else {

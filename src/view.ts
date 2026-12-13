@@ -8,7 +8,7 @@ import {
   type ScopeOptions,
   toDisposable,
 } from "@embra/disposable";
-import { isView, toNodes } from "./shared";
+import { isView, removeNodes, toNodes } from "./shared";
 import type { MountHost, MountTarget, View, ViewScope } from "./types";
 
 /** @internal */
@@ -218,40 +218,30 @@ export function mount(host: MountHost, target: MountTarget): ManagedDisposer {
   const v = isView(target) ? target : null;
   const root = v ? v.el : (target as Node);
 
-  if (dynamicFrags.has(root)) {
-    if (__DEV__ && !v) {
+  const dynamic = dynamicFrags.has(root);
+  if (__DEV__) {
+    if (dynamic && !v) {
       throw new Error(
         "mount() received a raw control-flow DocumentFragment without its View. Pass the View returned by when()/match()/each() directly so its scope is disposed on unmount.",
       );
     }
-    if (host.nodeType === 8 /* COMMENT_NODE */) {
-      (host as Comment).before(root);
-    } else {
-      (host as ParentNode).append(root);
-    }
-    return toDisposable(() => {
-      dispose(v);
-    });
-  }
-
-  if (__DEV__ && root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && dev_hasDynamicAnchor(root)) {
-    throw new Error(
-      "mount() received a DocumentFragment containing a control-flow anchor mixed with other nodes. Wrap them in a static root Element or mount the control-flow View directly.",
-    );
-  }
-
-  const nodes = toNodes(root);
-  if (nodes.length) {
-    if (host.nodeType === 8 /* COMMENT_NODE */) {
-      (host as Comment).before(...nodes);
-    } else {
-      (host as ParentNode).append(...nodes);
+    if (!dynamic && root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && dev_hasDynamicAnchor(root)) {
+      throw new Error(
+        "mount() received a DocumentFragment containing a control-flow anchor mixed with other nodes. Wrap them in a static root Element or mount the control-flow View directly.",
+      );
     }
   }
 
+  // A fragment empties on insertion. Only static roots need a snapshot for unmount.
+  const nodes = dynamic ? null : toNodes(root);
+  if (host.nodeType === 8 /* COMMENT_NODE */) {
+    (host as Comment).before(root);
+  } else {
+    (host as ParentNode).append(root);
+  }
   return toDisposable(() => {
-    for (const node of nodes) {
-      node.remove();
+    if (nodes) {
+      removeNodes(nodes);
     }
     dispose(v);
   });
