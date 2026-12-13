@@ -52,6 +52,13 @@ export function listen<K extends keyof SVGElementEventMap>(
   listener: (event: SVGElementEventMap[K]) => void,
   options?: boolean | AddEventListenerOptions,
 ): Disposer;
+/** Registers a typed `MediaQueryList` event listener and returns a removal disposer. @category Events & Observers */
+export function listen<K extends keyof MediaQueryListEventMap>(
+  target: MediaQueryList,
+  type: K,
+  listener: (event: MediaQueryListEventMap[K]) => void,
+  options?: boolean | AddEventListenerOptions,
+): Disposer;
 /** Registers an event listener on a generic `EventTarget` and returns a removal disposer. @category Events & Observers */
 export function listen(
   target: EventTarget,

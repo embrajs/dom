@@ -1,5 +1,5 @@
 import { scope } from "@embra/disposable";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { el, listen } from "../src";
 
 describe("listen", () => {
@@ -37,5 +37,21 @@ describe("listen", () => {
     s.dispose();
     div.dispatchEvent(new Event("custom"));
     expect(count).toBe(1);
+  });
+
+  it("infers MediaQueryListEvent on MediaQueryList targets", () => {
+    const mql = new EventTarget() as MediaQueryList;
+    let calls = 0;
+    const off = listen(mql, "change", (e) => {
+      expectTypeOf(e).toEqualTypeOf<MediaQueryListEvent>();
+      calls++;
+    });
+
+    mql.dispatchEvent(new Event("change"));
+    expect(calls).toBe(1);
+
+    off();
+    mql.dispatchEvent(new Event("change"));
+    expect(calls).toBe(1);
   });
 });

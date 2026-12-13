@@ -174,7 +174,7 @@ unmount();
 
 All return a `Disposer` and have zero peer runtime dependencies:
 
-- **`listen(target, type, fn, opts?)`**: typed `addEventListener` / `removeEventListener` cleanup for `Window`, `Document`, `HTMLElement`, `SVGElement`, or `EventTarget`.
+- **`listen(target, type, fn, opts?)`**: typed `addEventListener` / `removeEventListener` cleanup for `Window`, `Document`, `HTMLElement`, `SVGElement`, `MediaQueryList`, or `EventTarget`.
 - **`trackFocus(el, onChange)`**: flicker-free subtree focus tracking (including Shadow DOM).
 - **`trackSize(el, onResize, opts?)`**: shared per-`box` `ResizeObserver` forwarding native `ResizeObserverEntry`.
 - **`trackPointerDrag(el, { onStart?, onMove, onEnd? })`**: element-scoped pointer drag tracking with `setPointerCapture` (`window` fallback), `pointerId`/`buttons` checks, and automatic teardown.
