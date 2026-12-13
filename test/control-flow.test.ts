@@ -17,7 +17,7 @@ describe("when", () => {
           (s) =>
             el(
               "div",
-              s.view(
+              s.h(
                 when(val$, (bs, v$) => {
                   renderCount++;
                   const span = el("span");
@@ -70,7 +70,7 @@ describe("when", () => {
     expect(report.leaks).toEqual([]);
   });
 
-  it("supports fallback, View / Fragment / null results, nested control flow (direct & s.view), and teardown-before-setup", () => {
+  it("supports fallback, View / Fragment / null results, nested control flow (direct & s.h), and teardown-before-setup", () => {
     const report = trackLeaks(() => {
       const user$ = writable<{ name: string } | null | undefined>(null);
       const events: string[] = [];
@@ -105,7 +105,7 @@ describe("when", () => {
       );
       expect(isView(region)).toBe(true);
 
-      const app = view((s) => el("div", s.view(region)));
+      const app = view((s) => el("div", s.h(region)));
       expect(fallbackMounts).toBe(1);
       expect(app.el.textContent).toBe("empty");
 
@@ -131,7 +131,7 @@ describe("when", () => {
       const emptyApp = view((s) =>
         el(
           "div",
-          s.view(
+          s.h(
             when(
               empty$,
               () => null,
@@ -146,7 +146,7 @@ describe("when", () => {
       expect(emptyApp.el.textContent).toBe("");
       emptyApp.dispose();
 
-      // Nested control flow: returning View directly AND via s.view() without memory pinning
+      // Nested control flow: returning View directly AND via s.h() without memory pinning
       const outer$ = writable(true);
       const inner$ = writable(true);
       const host = el("div");
@@ -166,7 +166,7 @@ describe("when", () => {
 
       const unmount2 = mount(
         host,
-        when(outer$, (s) => s.view(when(inner$, () => el("span", "nested-sview")))),
+        when(outer$, (s) => s.h(when(inner$, () => el("span", "nested-sview")))),
       );
       expect(host.textContent).toBe("nested-sview");
       unmount2();
@@ -252,16 +252,11 @@ describe("match", () => {
           (s) =>
             el(
               "div",
-              s.view(
-                match(tab$, {
-                  files: (bs) => {
-                    bs.use(() => disposed.push("files"));
-                    return el("p", "Files pane");
-                  },
-                  search: (bs) => {
-                    bs.use(() => disposed.push("search"));
-                    return el("p", "Search pane");
-                  },
+              s.h(
+                match(tab$, (bs, tab) => {
+                  if (tab !== "files" && tab !== "search") return null;
+                  bs.use(() => disposed.push(tab));
+                  return el("p", tab === "files" ? "Files pane" : "Search pane");
                 }),
               ),
             ),
@@ -315,7 +310,7 @@ describe("match", () => {
       const app = view((s) =>
         el(
           "div",
-          s.view(
+          s.h(
             match(state$, "status", {
               loading: () => el("span", "loading"),
               error: (bs, err$) => {
@@ -392,7 +387,7 @@ describe("each", () => {
           (s) =>
             el(
               "ul",
-              s.view(
+              s.h(
                 each(
                   items$,
                   (item) => item.id,
@@ -739,7 +734,7 @@ describe("each", () => {
       ).toThrow(/pass `collection\.\$`/);
       list.dispose();
 
-      // 3. Row returning top-level dynamic control-flow View or s.view(when(...))
+      // 3. Row returning top-level dynamic control-flow View or s.h(when(...))
       const show$ = writable(true);
       expect(() =>
         each(
@@ -755,11 +750,11 @@ describe("each", () => {
           writable(["a"]),
           (k) => k,
           // @ts-expect-error Dynamic fragments cannot serve as stable row roots.
-          (s) => s.view(when(show$, () => el("span", "bad"))),
+          (s) => s.h(when(show$, () => el("span", "bad"))),
         ),
       ).toThrow(/each\(\) row renderer cannot return a control-flow View/);
 
-      // 4. Branch returning raw control-flow DocumentFragment without View or s.view()
+      // 4. Branch returning raw control-flow DocumentFragment without View or s.h()
       let strayWhen!: View<DocumentFragment>;
       expect(() =>
         when(show$, () => {
@@ -773,7 +768,7 @@ describe("each", () => {
       expect(() =>
         when(show$, (s) => {
           const frag = document.createDocumentFragment();
-          frag.append(el("h1", "title"), s.view(when(show$, () => el("span", "inner"))));
+          frag.append(el("h1", "title"), s.h(when(show$, () => el("span", "inner"))));
           return frag;
         }),
       ).toThrow(/DocumentFragment containing a control-flow anchor mixed/);
@@ -783,7 +778,7 @@ describe("each", () => {
         view((outer) =>
           el(
             "div",
-            outer.view(
+            outer.h(
               when(show$, () => {
                 outer.use(() => {});
                 return el("span");
@@ -797,7 +792,7 @@ describe("each", () => {
         view((outer) =>
           el(
             "ul",
-            outer.view(
+            outer.h(
               each(
                 writable(["1"]),
                 (k) => k,
@@ -845,16 +840,16 @@ describe("each", () => {
     const prodApp = view((s) =>
       el(
         "div",
-        s.view(
+        s.h(
           when(
             absent$,
             () => el("span", "on"),
             () => when(nested$, () => el("span", "fb")),
           ),
         ),
-        s.view(match(tab$, { a: () => el("span", "A") })),
-        s.view(match(keyed$, "k", { a: (_, v$) => el("span", String(v$.peek().v)) })),
-        s.view(
+        s.h(match(tab$, (_, tab) => (tab === "a" ? el("span", "A") : null))),
+        s.h(match(keyed$, "k", { a: (_, v$) => el("span", String(v$.peek().v)) })),
+        s.h(
           each(
             dup$,
             (i) => i.id,
@@ -865,5 +860,66 @@ describe("each", () => {
     );
     expect(prodApp.el.textContent).toBe("fbA1r");
     prodApp.dispose();
+  });
+});
+
+describe("match identities", () => {
+  it("passes raw values, including nullish values, and skips SameValueZero repeats", () => {
+    const value = writable<number | null | undefined>(null, { equal: false });
+    const seen: (number | null | undefined)[] = [];
+    const region = match(value, (s, v) => {
+      seen.push(v);
+      return s.h("span", String(v));
+    });
+    for (const v of [undefined, NaN, NaN, 0, -0, 1]) {
+      value.set(v);
+      flush();
+    }
+    expect(seen).toEqual([null, undefined, NaN, 0, 1]);
+    region.dispose();
+  });
+  it("keeps a focused input while updating a NaN-keyed branch", () => {
+    const state = writable({ key: NaN, title: "one" });
+    const stop = mount(
+      document.body,
+      match(state, "key", { NaN: (s, v) => s.h("input", { title: s.use(derived(v, (x) => x.title)) }) }),
+    );
+    const input = document.body.querySelector('input[title="one"]') as HTMLInputElement;
+    input.focus();
+    state.set({ key: NaN, title: "two" });
+    flush();
+    expect(document.activeElement).toBe(input);
+    expect(input.title).toBe("two");
+    stop();
+  });
+  it("retries the same component after failed setup and insertion", () => {
+    const report = trackLeaks(() => {
+      const host = el("div");
+      const clean = vi.fn();
+      let attempt = 0;
+      const Page = () =>
+        view((s) => {
+          s.use(clean);
+          if (++attempt === 1) throw Error("failed");
+          return attempt === 2 ? document : s.h("section", "done");
+        });
+      const page = writable<null | typeof Page>(null, { equal: false });
+      const stop = mount(
+        host,
+        match(page, (s, Component) => (Component ? s.h(Component()) : s.h("p", "before"))),
+      );
+      page.set(Page);
+      expect(() => flush()).toThrow("failed");
+      expect(host.textContent).toBe("");
+      page.set(Page);
+      expect(() => flush()).toThrow();
+      expect(clean).toHaveBeenCalledTimes(2);
+      page.set(Page);
+      flush();
+      expect(host.textContent).toBe("done");
+      stop();
+      expect(clean).toHaveBeenCalledTimes(3);
+    });
+    expect(report.leaks).toEqual([]);
   });
 });

@@ -63,17 +63,42 @@ if (!minify) {
   assert(!/\bdev_/.test(prodBundle), "Dev identifier leaked into index.mjs");
 }
 
-const tier0 = await build({
-  absWorkingDir: root,
-  stdin: {
-    contents: `export {
+async function bundleConsumer(contents: string) {
+  const result = await build({
+    absWorkingDir: root,
+    stdin: {
+      contents,
+      resolveDir: root,
+      loader: "js",
+    },
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "neutral",
+    target: "esnext",
+    treeShaking: true,
+    plugins: [
+      {
+        name: "pure-peer-externals",
+        setup(b) {
+          b.onResolve({ filter: /^@embra\// }, (args) => ({
+            path: args.path,
+            external: true,
+            sideEffects: false,
+          }));
+        },
+      },
+    ],
+  });
+  return result.outputFiles[0].text;
+}
+const tier0Code = await bundleConsumer(`export {
       el,
       svg,
       bindText,
       bindProp,
       bindAttr,
       bindStyle,
-      bindClass,
       bindClassToggle,
       bindValue,
       bindChecked,
@@ -83,30 +108,22 @@ const tier0 = await build({
       trackPointerDrag,
       trackDragOver,
       isView,
-    } from "./dist/index.mjs";`,
-    resolveDir: root,
-    loader: "js",
-  },
-  bundle: true,
-  write: false,
-  format: "esm",
-  platform: "neutral",
-  target: "esnext",
-  treeShaking: true,
-  plugins: [
-    {
-      name: "pure-peer-externals",
-      setup(b) {
-        b.onResolve({ filter: /^@embra\// }, (args) => ({
-          path: args.path,
-          external: true,
-          sideEffects: false,
-        }));
-      },
-    },
-  ],
-});
-const tier0Code = tier0.outputFiles[0].text;
+    } from "./dist/index.mjs";`);
 assert(!/@embra\/disposable|@embra\/reactivity/.test(tier0Code), "Tier 0 exports pulled peer runtime dependencies");
+
+if (!minify) {
+  const elCode = await bundleConsumer(`export { el } from "./dist/index.mjs";`);
+  assert(
+    !/function (bindText|bindProp|bindAttr|bindStyle|view|viewScope)\(|var listen\b/.test(elCode),
+    "Static el() pulled reactive bindings or listeners",
+  );
+  const buttonCode = await bundleConsumer(
+    `import { view } from "./dist/index.mjs"; export const button = view(s => s.h("button", "Save"));`,
+  );
+  assert(
+    !/function (el|svg|when|each|match|cls|bindClassToggle|bindValue|bindChecked)\(/.test(buttonCode),
+    "Simple button pulled unused DOM helpers",
+  );
+}
 
 await writeFile(cachePath, `${JSON.stringify(mangleCache, null, 2)}\n`);

@@ -1,16 +1,14 @@
 import { type Disposer, type ScopeOptions, scope, scopeMap, scopeOne } from "@embra/disposable";
 import { isReadable, type Owned, type Readable, type Writable, writable } from "@embra/reactivity";
-import { isView, removeNodes, toNodes } from "./shared";
+import { dev_assertFragmentOwner, dynamicFrags, isView, removeNodes, toNodes } from "./shared";
 import type { BranchResult, DynamicFragment, Present, RowResult, View, ViewScope } from "./types";
 import {
-  createViewScope,
-  dev_adoptedDynamicFrags,
   dev_dynamicAnchors,
   dev_hasDynamicAnchor,
   dev_runInBranchScope,
   dev_sealSetupScope,
-  dynamicFrags,
   type OwnedViewScope,
+  viewScope,
 } from "./view";
 
 interface KeyedEntry<T> {
@@ -40,7 +38,7 @@ function dev_assertEachRoot(result: BranchResult): void {
         result.dispose();
       }
       throw new Error(
-        "each() row renderer cannot return a control-flow View (when/match/each) as its top-level root. Wrap it inside a static root Element (e.g. el('li', s.view(...))).",
+        "each() row renderer cannot return a control-flow View (when/match/each) as its top-level root. Wrap it inside a static root Element (e.g. s.h('li', s.h(...))).",
       );
     }
   }
@@ -53,11 +51,7 @@ function mountBranchNodes(result: BranchResult, sub: OwnedViewScope): ChildNode[
   const isV = isView(result);
   const target = isV ? sub.use(result).el : result;
   if (dynamicFrags.has(target)) {
-    if (__DEV__ && !isV && !dev_adoptedDynamicFrags.has(target)) {
-      throw new Error(
-        "Branch renderer received a raw control-flow DocumentFragment without its View. Return the View directly or consume it with s.view().",
-      );
-    }
+    if (__DEV__) dev_assertFragmentOwner(target, sub);
     return [target as unknown as ChildNode];
   }
   if (__DEV__ && target.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && dev_hasDynamicAnchor(target)) {
@@ -74,7 +68,7 @@ function mountBranchNodes(result: BranchResult, sub: OwnedViewScope): ChildNode[
 
 function mountSwitch(
   source$: Readable<any>,
-  cases: Record<any, ((...args: any[]) => BranchResult) | undefined>,
+  cases: Record<any, ((...args: any[]) => BranchResult) | undefined> | ((s: ViewScope, value: any) => BranchResult),
   getKey?: (val: any) => any,
   devOpt?: ScopeOptions,
 ): View<DynamicFragment> {
@@ -97,7 +91,8 @@ function mountSwitch(
     owner.use(
       source$.subscribe((val) => {
         const key = getKey ? getKey(val) : val;
-        if (key === activeKey) {
+        // SameValueZero treats both signs of zero and consecutive NaNs as equal.
+        if (key === activeKey || Object.is(key, activeKey)) {
           inner$?.set(val);
           return;
         }
@@ -106,22 +101,24 @@ function mountSwitch(
         activeKey = EMPTY;
         branchSlot.flush();
 
-        const handler = key != null && Object.hasOwn(cases, key) ? cases[key] : undefined;
+        const handler =
+          typeof cases === "function" ? cases : key != null && Object.hasOwn(cases, key) ? cases[key] : undefined;
         if (handler) {
-          const sub = __DEV__ ? createViewScope(dev_branchOpt) : createViewScope();
+          const sub = __DEV__ ? viewScope(dev_branchOpt) : viewScope();
           try {
             const nextInner = getKey && key !== false ? sub.use(writable(val)) : null;
-            const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(sub, nextInner)) : handler(sub, nextInner);
+            const arg = getKey ? nextInner : val;
+            const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(sub, arg)) : handler(sub, arg);
             const nodes = mountBranchNodes(res, sub);
             if (__DEV__) {
               dev_sealSetupScope(sub);
             }
-            branchSlot.use(sub);
-            inner$ = nextInner;
-            activeKey = key;
             if (nodes.length) {
               anchor.before(...nodes);
             }
+            branchSlot.use(sub);
+            inner$ = nextInner;
+            activeKey = key;
           } catch (err) {
             sub.dispose();
             throw err;
@@ -145,7 +142,7 @@ function mountSwitch(
  * native `DocumentFragment`.
  *
  * Subsequent updates while present update `value$` in place without rebuilding DOM. Consume inline
- * inside a parent view via `s.view(when(...))` or mount directly via {@link mount}.
+ * inside a parent view via `s.h(when(...))` or mount directly via {@link mount}.
  *
  * @param source$ - Reactive source controlling presence and branch payload.
  * @param render - Branch renderer receiving `(s, value$)` when `source$` is present.
@@ -163,21 +160,21 @@ export function when<T>(
   return __DEV__ ? mountSwitch(source$, cases, isPresent, dev_whenOpt) : mountSwitch(source$, cases, isPresent);
 }
 
+type MatchKey<P extends string | number, V> = P extends V
+  ? P
+  : `${P}` extends `${infer N extends number}`
+    ? N extends V
+      ? N
+      : number
+    : number;
+
 /**
- * Renders one of several branches matched directly by the primitive key of `source$` (clears the
- * branch when `source$` is `null` or `undefined`), returning a self-owning {@link View} wrapping a
- * native `DocumentFragment`.
- *
- * Note: To match on a nested discriminant field without queue-wave skew against an outer signal,
- * project it into a flat tagged object via `derived()` and use the 2nd overload so the branch reads
- * its narrowed `value$` directly.
- *
+ * Render a snapshot of any value, including null and undefined. Recreate the branch
+ * only when the value changes under SameValueZero. Use the field overload to keep
+ * a branch alive across updates to objects with the same discriminant.
  * @category Views & Control Flow
  */
-export function match<K extends string | number | null | undefined>(
-  source$: Readable<K>,
-  cases: Partial<Record<Exclude<K, null | undefined>, (s: ViewScope) => BranchResult>>,
-): View<DynamicFragment>;
+export function match<T>(source$: Readable<T>, render: (s: ViewScope, value: T) => BranchResult): View<DynamicFragment>;
 /**
  * Renders one of several branches selected by a discriminant property name `key` on `source$`
  * (clears the branch when `source$` is `null` or `undefined`), automatically narrowing `value$`
@@ -191,7 +188,8 @@ export function match<T, K extends keyof NonNullable<T>>(
   cases: {
     [P in NonNullable<T>[K] & (string | number)]?: (
       s: ViewScope,
-      value$: Readable<Extract<NonNullable<T>, Record<K, P>>>,
+      // Object literal keys are contextually typed as strings; parse numeric literals back and fall back to number for NaN.
+      value$: Readable<NonNullable<T> & Record<K, MatchKey<P, NonNullable<T>[K]>>>,
     ) => BranchResult;
   },
 ): View<DynamicFragment>;
@@ -267,7 +265,7 @@ export function each<T, K extends string | number>(
               entry.item_.set(item);
               entry.index_.set(i);
             } else {
-              const sub = __DEV__ ? createViewScope(dev_rowOpt) : createViewScope();
+              const sub = __DEV__ ? viewScope(dev_rowOpt) : viewScope();
               try {
                 const item_ = sub.use(writable(item));
                 const index_ = sub.use(writable(i));

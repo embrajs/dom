@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   bindAttr,
   bindChecked,
-  bindClass,
   bindClassToggle,
   bindProp,
   bindStyle,
@@ -97,7 +96,7 @@ const Explorer = (): View<HTMLElement> =>
         el(
           "ul",
           { className: "list" },
-          s.view(
+          s.h(
             each(
               filtered$,
               (i) => i.id,
@@ -120,13 +119,13 @@ const Explorer = (): View<HTMLElement> =>
             ),
           ),
         ),
-        s.view(when(selected$, (_, item$) => DetailPreview(item$))),
+        s.h(when(selected$, (_, item$) => DetailPreview(item$))),
       );
     },
     { name: "Explorer" },
   );
 
-describe("integration: v3 CUJs", () => {
+describe("integration: v4 CUJs", () => {
   it("CUJ 1: composes pure JS Views, class widgets, control flow, and reports 0 leaks + full formatTree", () => {
     const report = trackLeaks(() => {
       const host = el("div");
@@ -194,7 +193,7 @@ describe("integration: v3 CUJs", () => {
       const state$ = writable("open");
       const color$ = writable("red");
       const gap$ = writable("8px");
-      const variant$ = writable<string | null>("active");
+      const active$ = writable(true);
       const hot$ = writable(false);
 
       const s = scope([
@@ -202,7 +201,7 @@ describe("integration: v3 CUJs", () => {
         bindAttr(btn, "data-state", state$),
         bindStyle(btn, "color", color$),
         bindStyle(btn, "--gap", gap$),
-        bindClass(btn, variant$),
+        bindClassToggle(btn, "active", active$),
         bindClassToggle(btn, "bg-red-500 text-white", hot$),
       ]);
 

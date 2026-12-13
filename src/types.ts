@@ -1,4 +1,5 @@
 import type { Disposer, IDisposable, Scope } from "@embra/disposable";
+import type { Readable } from "@embra/reactivity";
 
 /**
  * CSS style property value. Only explicit CSS strings are accepted (e.g. `"12px"`, `"50%"`, `"0.5"`).
@@ -96,6 +97,7 @@ type OmittedDomProp =
   | "style"
   | "attrs"
   | "on"
+  | "setup"
   | "ref"
   | "textContent"
   | "innerText"
@@ -144,7 +146,7 @@ type NonPropsBrand = {
  * @category Types
  */
 export type ElProps<T extends Element = HTMLElement> = NonPropsBrand & {
-  /** Static `el.className` string. For reactive classes, use {@link bindClass} or {@link bindClassToggle}. */
+  /** Static `el.className` string. For reactive classes, use {@link cls} or {@link bindClassToggle}. */
   className?: string;
   /** Static inline CSS properties and `--custom-properties` (explicit CSS strings only). */
   style?: StyleMap<StyleValue>;
@@ -172,7 +174,7 @@ export type SvgAttrs = NonPropsBrand & {
  *
  * `null`, `undefined`, and `false` are skipped; `0` and `""` are preserved.
  * Reactive `Readable`s, `View`s, and arrays are intentionally not accepted — use `bindText()`,
- * `s.view()`, or rest arguments instead.
+ * `s.h()`, or rest arguments instead.
  *
  * @category Types
  */
@@ -183,7 +185,7 @@ export type ElChild = Node | string | number | null | undefined | false;
  *
  * Created via {@link view}, control flow ({@link when} / {@link match} / {@link each}), or a
  * `class` widget owning a `@embra/disposable` `Scope`. Consume inline inside a parent component with
- * `s.view(child)` or mount directly with {@link mount}.
+ * `s.h(child)` or mount directly with {@link mount}.
  *
  * @typeParam T - The root DOM node type.
  * @category Types
@@ -193,19 +195,110 @@ export interface View<T extends Node = HTMLElement> extends IDisposable {
   readonly dispose: Disposer;
 }
 
+type TextValue = string | number | null | undefined;
+type MaybeReadable<T> = T | Readable<T>;
+
 /**
- * Disposal scope passed to {@link view}, {@link when}, {@link match}, and {@link each} callbacks.
+ * A static class list or the value of a single class signal.
  *
- * Extends `@embra/disposable` `Scope` (hiding `dispose()` and `flush()` at the type level) with
- * `s.view(child)`, which adopts a child {@link View} and returns its native root `Node` inline.
+ * @category Types
+ */
+export type ClassValue =
+  | string
+  | false
+  | null
+  | undefined
+  | Readonly<Record<string, boolean | null | undefined>>
+  | readonly ClassValue[];
+
+/**
+ * Class input with optional reactive names, nested lists and boolean switches.
+ *
+ * @category Types
+ */
+export type ClassInput =
+  | MaybeReadable<ClassValue>
+  | Readonly<Record<string, MaybeReadable<boolean | null | undefined>>>
+  | readonly ClassInput[];
+
+type HasGuaranteedReadable<T> = [T] extends [Readable<any>]
+  ? true
+  : [T] extends [readonly [infer Head, ...infer Tail]]
+    ? HasGuaranteedReadable<Head> extends true
+      ? true
+      : HasGuaranteedReadable<Tail>
+    : [T] extends [Readonly<Record<string, any>>]
+      ? true extends {
+          [K in keyof T]: string extends K
+            ? never
+            : number extends K
+              ? never
+              : [T[K]] extends [Readable<any>]
+                ? true
+                : never;
+        }[keyof T]
+        ? true
+        : false
+      : false;
+
+/**
+ * Static strings, guaranteed signals and possibly reactive inputs retain distinct result types.
+ *
+ * @category Types
+ */
+export type ClsResult<T extends readonly ClassInput[]> = T extends readonly ClassValue[]
+  ? string
+  : HasGuaranteedReadable<T> extends true
+    ? Readable<string>
+    : MaybeReadable<string>;
+
+/**
+ * Native child, text signal, static text or a nested list. Adopt Views with `s.h` first.
+ *
+ * @category Types
+ */
+export type HChild = Node | TextValue | false | Readable<TextValue> | readonly HChild[];
+
+/**
+ * HTML properties and scoped bindings. Form properties are one-way even for writable signals.
+ *
+ * @category Types
+ */
+export type HProps<E extends HTMLElement> = NonPropsBrand & {
+  attrs?: Readonly<Record<string, MaybeReadable<AttrValue>>>;
+  style?: StyleMap<MaybeReadable<StyleValue>>;
+  className?: MaybeReadable<string>;
+  on?: { [K in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[K]) => void };
+  /** Runs synchronously after children and form properties. Register cleanup with s.use. */
+  setup?: (node: E, s: ViewScope) => void;
+} & {
+  [K in WritableDomProp<E>]?: MaybeReadable<E[K]>;
+};
+
+/**
+ * Bound HTML builder and child View adopter returned by {@link ViewScope.getH}.
+ *
+ * @category Types
+ */
+export interface H {
+  <T extends Node>(this: void, view: View<T>): T;
+  <T extends Node>(this: void, view: View<T> | null | undefined | false): T | null;
+  <K extends TagName>(this: void, tag: K, ...children: HChild[]): ElementOf<K>;
+  <K extends TagName>(this: void, tag: K, props: HProps<ElementOf<K>>, ...children: HChild[]): ElementOf<K>;
+}
+
+/**
+ * Build HTML and register resources during view or branch setup.
  *
  * @category Types
  */
 export interface ViewScope extends Scope {
-  /** Adopts `view` into this scope and returns its native root node `view.el`. */
-  view<T extends Node>(view: View<T>): T;
-  /** Adopts `view` when present and returns `view.el`, or returns `null` for `null | undefined | false`. */
-  view<T extends Node>(view: View<T> | null | undefined | false): T | null;
+  h<T extends Node>(this: ViewScope, view: View<T>): T;
+  h<T extends Node>(this: ViewScope, view: View<T> | null | undefined | false): T | null;
+  h<K extends TagName>(this: ViewScope, tag: K, ...children: HChild[]): ElementOf<K>;
+  h<K extends TagName>(this: ViewScope, tag: K, props: HProps<ElementOf<K>>, ...children: HChild[]): ElementOf<K>;
+  /** Bind h once for local use in nested markup. */
+  getH(): H;
 }
 
 // Type-only marker for roots whose children can change after insertion.

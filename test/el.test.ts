@@ -137,6 +137,7 @@ describe("el", () => {
     expect(() => el("div", { class: "a" } as any)).toThrow(/does not accept "class"/);
     expect(() => el("div", { on: { click: () => {} } } as any)).toThrow(/does not accept "on"/);
     expect(() => el("div", { ref: () => {} } as any)).toThrow(/does not accept "ref"/);
+    expect(() => el("div", { setup: () => {} } as any)).toThrow(/does not accept "setup"/);
     expect(() => el("button", { disabled: sig$ } as any)).toThrow(/does not accept a Readable for prop "disabled"/);
     expect(() => el("div", { style: { color: sig$ } } as any)).toThrow(/style\.color.*bindStyle/);
     expect(() => el("div", { attrs: { "data-x": sig$ } } as any)).toThrow(/attrs\.data-x.*bindAttr/);
@@ -233,6 +234,7 @@ describe("svg", () => {
     expect(() => svg("svg", { attrs: { id: "x" } } as any)).toThrow(/does not accept "attrs"/);
     expect(() => svg("svg", { on: { click: () => {} } } as any)).toThrow(/does not accept "on"/);
     expect(() => svg("svg", { ref: () => {} } as any)).toThrow(/does not accept "ref"/);
+    expect(() => svg("svg", { setup: () => {} } as any)).toThrow(/does not accept "setup"/);
     expect(() => svg("circle", { r: sig$ } as any)).toThrow(/does not accept a Readable for attribute "r"/);
     expect(() => svg("svg", { style: { fill: "red" } } as any)).toThrow(/CSS string only/);
 

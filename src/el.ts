@@ -13,7 +13,7 @@ function dev_assertChild(child: unknown, fnName: string): void {
   }
   if (isView(child)) {
     throw new TypeError(
-      `${fnName}() does not accept a View directly. Consume it with s.view(child) inside view()/when()/match()/each(), or mount() it.`,
+      `${fnName}() does not accept a View directly. Consume it with s.h(child) inside view()/when()/match()/each(), or mount() it.`,
     );
   }
   if (dev_isReadable(child)) {
@@ -25,7 +25,7 @@ function dev_assertElProps(props: Record<string, any>): void {
   for (const key in props) {
     if (key === "class") {
       throw new TypeError(
-        'el() does not accept "class". Use "className" for static classes, or bindClass()/bindClassToggle() for reactive classes.',
+        'el() does not accept "class". Use "className" for static classes, or bindClassToggle() for reactive classes.',
       );
     }
     if (key === "on") {
@@ -33,6 +33,9 @@ function dev_assertElProps(props: Record<string, any>): void {
     }
     if (key === "ref") {
       throw new TypeError('el() does not accept "ref". Assign the returned element to a variable directly.');
+    }
+    if (key === "setup") {
+      throw new TypeError('el() does not accept "setup". Configure the returned element directly.');
     }
     const val = props[key];
     if (dev_isReadable(val)) {
@@ -64,10 +67,13 @@ function dev_assertSvgAttrs(attrs: Record<string, any>): void {
     if (key === "ref") {
       throw new TypeError('svg() does not accept "ref". Assign the returned element to a variable directly.');
     }
+    if (key === "setup") {
+      throw new TypeError('svg() does not accept "setup". Configure the returned element directly.');
+    }
     const val = attrs[key];
     if (dev_isReadable(val)) {
       throw new TypeError(
-        `svg() does not accept a Readable for attribute "${key}". Use bindAttr()/bindStyle()/bindClass() instead.`,
+        `svg() does not accept a Readable for attribute "${key}". Use bindAttr()/bindStyle()/bindClassToggle() instead.`,
       );
     }
     if (key === "style" && val != null && typeof val === "object") {
@@ -109,32 +115,27 @@ function dev_assertSvgAttrs(attrs: Record<string, any>): void {
 export function el<T extends TagName>(tag: T, ...children: ElChild[]): ElementOf<T>;
 /** Creates a static native `HTMLElement` with static properties and optional children. @category Elements */
 export function el<T extends TagName>(tag: T, props: ElProps<ElementOf<T>>, ...children: ElChild[]): ElementOf<T>;
-export function el(tag: string, first?: ElChild | Record<string, any>): HTMLElement {
+// Intentionally separate from `scopeH` in `view.ts` (do not merge into a shared `buildHTML`
+// helper): keeping `el()` free of `./bind`/`./listen` guarantees esbuild consumers only pay
+// for static DOM creation, while matching top-level structure lets gzip share the loop with
+// `scopeH`. Index `arguments` only in place so `arguments` never escapes.
+export function el(tag: string, props?: ElChild | Record<string, any>): HTMLElement {
   const node = document.createElement(tag);
   let start = 1;
-  let props: Record<string, any> | undefined;
 
-  if (typeof first === "object" && first !== null && !("nodeType" in first)) {
+  if (typeof props === "object" && props !== null && !("nodeType" in props)) {
     if (__DEV__) {
-      dev_assertChild(first, "el");
-      dev_assertElProps(first);
+      dev_assertChild(props, "el");
+      dev_assertElProps(props);
     }
-    props = first;
     start = 2;
     for (const key in props) {
       const val = props[key];
-      if (val === undefined || key === "value" || key === "checked") {
-        continue;
-      }
-      if (key === "style") {
-        const style = node.style;
-        for (const prop in val) {
-          setStyle(style, prop, val[prop]);
-        }
-      } else if (key === "attrs") {
-        for (const attr in val) {
-          setAttr(node, attr, val[attr]);
-        }
+      if (val === undefined || key === "value" || key === "checked") continue;
+      if (key === "attrs") {
+        for (const attr in val) setAttr(node, attr, val[attr]);
+      } else if (key === "style") {
+        for (const prop in val) setStyle(node.style, prop, val[prop]);
       } else {
         (node as any)[key] = val;
       }
@@ -151,12 +152,12 @@ export function el(tag: string, first?: ElChild | Record<string, any>): HTMLElem
     }
   }
 
-  if (props) {
-    if (props.value !== undefined) {
-      (node as HTMLInputElement).value = props.value;
+  if (start === 2) {
+    if ((props as Record<string, any>).value !== undefined) {
+      (node as HTMLInputElement).value = (props as Record<string, any>).value;
     }
-    if (props.checked !== undefined) {
-      (node as HTMLInputElement).checked = props.checked;
+    if ((props as Record<string, any>).checked !== undefined) {
+      (node as HTMLInputElement).checked = (props as Record<string, any>).checked;
     }
   }
 
@@ -192,18 +193,18 @@ export function el(tag: string, first?: ElChild | Record<string, any>): HTMLElem
 export function svg<T extends SvgTagName>(tag: T, ...children: ElChild[]): SvgElementOf<T>;
 /** Creates a static native `SVGElement` with SVG attributes and optional children. @category Elements */
 export function svg<T extends SvgTagName>(tag: T, attrs: SvgAttrs, ...children: ElChild[]): SvgElementOf<T>;
-export function svg(tag: string, first?: ElChild | Record<string, any>): SVGElement {
+export function svg(tag: string, props?: ElChild | Record<string, any>): SVGElement {
   const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
   let start = 1;
 
-  if (typeof first === "object" && first !== null && !("nodeType" in first)) {
+  if (typeof props === "object" && props !== null && !("nodeType" in props)) {
     if (__DEV__) {
-      dev_assertChild(first, "svg");
-      dev_assertSvgAttrs(first);
+      dev_assertChild(props, "svg");
+      dev_assertSvgAttrs(props);
     }
     start = 2;
-    for (const attr in first) {
-      setAttr(node, attr, first[attr]);
+    for (const attr in props) {
+      setAttr(node, attr, props[attr]);
     }
   }
 

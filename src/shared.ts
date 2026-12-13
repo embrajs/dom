@@ -1,3 +1,4 @@
+import type { Scope } from "@embra/disposable";
 import type { AttrValue, StyleValue, View } from "./types";
 
 /** @internal */
@@ -56,5 +57,32 @@ export function setAttr(el: Element, attr: string, value: AttrValue): void {
     el.removeAttribute(attr);
   } else {
     el.setAttribute(attr, value === true ? "" : (value as string));
+  }
+}
+
+/**
+ * Tracks control-flow `DocumentFragment`s (`when`/`match`/`each`) whose Views clean up their own
+ * anchor and dynamic DOM nodes on `dispose()`, so `mount()` and outer branches never snapshot and
+ * pin initial dynamic children in memory.
+ * @internal
+ */
+export const dynamicFrags = /* @__PURE__ */ new WeakSet<Node>();
+
+/** @internal */
+export const dev_adoptedDynamicFrags = /* @__PURE__ */ new WeakMap<Node, Scope>();
+
+/** @internal */
+export function dev_assertTextOnly(node: Node): void {
+  if (node.nodeType === 1 && (node.childNodes.length > 1 || (node.firstChild && node.firstChild.nodeType !== 3))) {
+    throw new Error("bindText() would overwrite non-text or multiple child nodes.");
+  }
+}
+
+/** @internal */
+export function dev_assertFragmentOwner(node: Node, scope: Scope): void {
+  if (dynamicFrags.has(node) && dev_adoptedDynamicFrags.get(node) !== scope) {
+    throw new Error(
+      "Received a raw control-flow DocumentFragment without its View in this scope. Adopt it here with s.h(child).",
+    );
   }
 }

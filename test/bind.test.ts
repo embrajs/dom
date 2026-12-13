@@ -1,17 +1,6 @@
 import { computed, derived, flush, type Readable, withSetter, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
-import {
-  bindAttr,
-  bindChecked,
-  bindClass,
-  bindClassToggle,
-  bindProp,
-  bindStyle,
-  bindText,
-  bindValue,
-  el,
-  svg,
-} from "../src";
+import { bindAttr, bindChecked, bindClassToggle, bindProp, bindStyle, bindText, bindValue, el, svg } from "../src";
 import { setDevMode } from "./setup";
 
 describe("bindText", () => {
@@ -233,57 +222,6 @@ describe("bindStyle", () => {
     const opacity$ = writable<string | null>("0.5");
     const stopSvg = bindStyle(rect, "opacity", opacity$);
     expect(rect.style.opacity).toBe("0.5");
-    stopSvg();
-  });
-});
-
-describe("bindClass", () => {
-  it("diffs whitespace-separated tokens incrementally on HTML and SVG without clobbering static classes", () => {
-    const div = el("div", { className: "btn px-3 active" });
-    const toggleSpy = vi.spyOn(div.classList, "toggle");
-    const tokens$ = writable<string | null | undefined | false>("  active   primary ");
-
-    const stop = bindClass(div, tokens$);
-    expect(div.classList.contains("btn")).toBe(true);
-    expect(div.classList.contains("px-3")).toBe(true);
-    expect(div.classList.contains("active")).toBe(true);
-    expect(div.classList.contains("primary")).toBe(true);
-    expect(toggleSpy).toHaveBeenCalledWith("active", true);
-    expect(toggleSpy).toHaveBeenCalledWith("primary", true);
-
-    toggleSpy.mockClear();
-    tokens$.set("primary danger");
-    flush();
-    // "primary" kept untouched; "active" removed; "danger" added
-    expect(toggleSpy).toHaveBeenCalledWith("active", false);
-    expect(toggleSpy).toHaveBeenCalledWith("danger", true);
-    expect(toggleSpy).toHaveBeenCalledTimes(2);
-    expect(div.className).toBe("btn px-3 primary danger");
-
-    // Whitespace-only, null, undefined, and false remove managed tokens cleanly
-    tokens$.set("   ");
-    flush();
-    expect(div.className).toBe("btn px-3");
-
-    tokens$.set("temp");
-    flush();
-    expect(div.className).toBe("btn px-3 temp");
-
-    tokens$.set(false);
-    flush();
-    expect(div.className).toBe("btn px-3");
-
-    stop();
-    toggleSpy.mockRestore();
-
-    // Works on SVGElement
-    const icon = svg("svg", { class: "icon" });
-    const svgCls$ = writable<string | null>("spin");
-    const stopSvg = bindClass(icon, svgCls$);
-    expect(icon.getAttribute("class")).toBe("icon spin");
-    svgCls$.set(null);
-    flush();
-    expect(icon.getAttribute("class")).toBe("icon");
     stopSvg();
   });
 });

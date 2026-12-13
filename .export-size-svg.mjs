@@ -32,12 +32,12 @@ export default defineConfig({
     },
     {
       title: "{ bindText, bindProp, bindAttr, ... } (bindings)",
-      code: "export { bindText, bindProp, bindAttr, bindStyle, bindClass, bindClassToggle, bindValue, bindChecked } from './src'",
+      code: "export { bindText, bindProp, bindAttr, bindStyle, bindClassToggle, bindValue, bindChecked } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity", "./shared"],
     },
     {
-      title: "{ view, mount, when, match, each, ... } (views)",
-      code: "export { view, mount, when, match, each, isView } from './src'",
+      title: "{ view, viewScope, cls, mount, when, match, each, ... } (views)",
+      code: "export { view, viewScope, cls, mount, when, match, each, isView } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {

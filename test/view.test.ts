@@ -39,7 +39,7 @@ describe("isView", () => {
 });
 
 describe("view & ViewScope", () => {
-  it("composes child Views via s.view(), widgets via s.use(), returns child View directly, and disposes cleanly", () => {
+  it("composes child Views via s.h(), widgets via s.use(), returns child View directly, and disposes cleanly", () => {
     const report = trackLeaks(() => {
       const disposed: string[] = [];
 
@@ -57,14 +57,7 @@ describe("view & ViewScope", () => {
           const box = s.use(new SearchBox("init"));
           const show = false;
           const extra: View<HTMLSpanElement> | undefined = undefined;
-          const root = el(
-            "section",
-            box.el,
-            s.view(Child("A")),
-            s.view(show && Child("never")),
-            s.view(null),
-            s.view(extra),
-          );
+          const root = el("section", box.el, s.h(Child("A")), s.h(show && Child("never")), s.h(null), s.h(extra));
           s.useAll([() => disposed.push("parent-useAll")]);
           s.adopt(root, () => disposed.push("parent-adopt"));
           box.reset();
@@ -154,18 +147,18 @@ describe("view & ViewScope", () => {
       expect(() => staleS.use(() => {})).toThrow(/Cannot register resources on `s` after/);
       expect(() => staleS.useAll([() => {}])).toThrow(/Cannot register resources on `s` after/);
       expect(() => staleS.adopt({}, () => {})).toThrow(/Cannot register resources on `s` after/);
-      expect(() => staleS.view(null)).toThrow(/Cannot register resources on `s` after/);
+      expect(() => staleS.h(null)).toThrow(/Cannot register resources on `s` after/);
 
       v.dispose();
       expect(dynamicCleanup).toBe(2);
 
-      // Invalid s.view() argument in dev mode
+      // Invalid s.h() argument in dev mode
       expect(() =>
         view((s) => {
-          s.view(el("div") as any);
+          s.h(el("div") as any);
           return el("div");
         }),
-      ).toThrow(/s\.view\(\) expects a View/);
+      ).toThrow(/s\.h\(\) expects a View/);
 
       // Outer ViewScope used inside nested view() throws
       expect(() =>
@@ -174,7 +167,7 @@ describe("view & ViewScope", () => {
             outer.use(() => {});
             return el("span");
           });
-          return el("div", outer.view(inner));
+          return el("div", outer.h(inner));
         }),
       ).toThrow(/Outer `ViewScope` cannot register/);
 
@@ -190,7 +183,7 @@ describe("view & ViewScope", () => {
 
     expect(report.leaks).toEqual([]);
 
-    // Production mode uses bare ViewScopeImpl (covers ViewScopeImpl.view for both truthy and falsy)
+    // Production mode uses bare ViewScopeImpl (covers ViewScopeImpl.h for both truthy and falsy)
     setDevMode(false);
     const prodDisposed = vi.fn();
     let prodS!: ViewScope;
@@ -200,7 +193,7 @@ describe("view & ViewScope", () => {
         cs.use(prodDisposed);
         return el("span", "prod");
       });
-      return el("div", s.view(child), s.view(null), s.view(false), s.view(undefined));
+      return el("div", s.h(child), s.h(null), s.h(false), s.h(undefined));
     });
     expect(prodApp.el.textContent).toBe("prod");
     // Prod mode does not seal
@@ -270,9 +263,9 @@ describe("mount", () => {
       const flag$ = writable(true);
       const label$ = writable("first");
 
-      // Mount control-flow wrapped in view() via s.view()
+      // Mount control-flow wrapped in view() via s.h()
       const wrapped = view((s) =>
-        s.view(
+        s.h(
           when(flag$, (bs) => {
             const p = el("p");
             bs.use(bindText(p, label$));

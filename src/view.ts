@@ -8,39 +8,33 @@ import {
   type ScopeOptions,
   toDisposable,
 } from "@embra/disposable";
-import { isView, removeNodes, toNodes } from "./shared";
-import type { MountHost, MountTarget, View, ViewScope } from "./types";
+import { isReadable } from "@embra/reactivity";
+import { bindAttr, bindProp, bindStyle, bindText } from "./bind";
+import { listen } from "./listen";
+import {
+  dev_adoptedDynamicFrags,
+  dev_assertFragmentOwner,
+  dev_assertTextOnly,
+  dynamicFrags,
+  isNode,
+  isView,
+  removeNodes,
+  setAttr,
+  setStyle,
+  toNodes,
+} from "./shared";
+import type { H, MountHost, MountTarget, StyleProp, View, ViewScope, WritableDomProp } from "./types";
 
 /** @internal */
 export type OwnedViewScope = OwnedScope<ViewScope>;
 
-/**
- * Tracks control-flow `DocumentFragment`s (`when`/`match`/`each`) whose Views clean up their own
- * anchor and dynamic DOM nodes on `dispose()`, so `mount()` and outer branches never snapshot and
- * pin initial dynamic children in memory.
- * @internal
- */
-export const dynamicFrags = /* @__PURE__ */ new WeakSet<Node>();
-
 /** @internal */
 export const dev_dynamicAnchors = /* @__PURE__ */ new WeakSet<Node>();
-
-/** @internal */
-export const dev_adoptedDynamicFrags = /* @__PURE__ */ new WeakSet<Node>();
 
 const dev_scopeIds = /* @__PURE__ */ new WeakMap<Scope, number>();
 const dev_sealedScopes = /* @__PURE__ */ new WeakSet<Scope>();
 let dev_nextScopeId = 1;
 let dev_minScopeId = 0;
-
-function dev_getScopeId(s: Scope): number {
-  let id = dev_scopeIds.get(s);
-  if (id === undefined) {
-    id = dev_nextScopeId++;
-    dev_scopeIds.set(s, id);
-  }
-  return id;
-}
 
 function dev_assertValidScope(s: Scope): void {
   if (dev_sealedScopes.has(s)) {
@@ -48,7 +42,7 @@ function dev_assertValidScope(s: Scope): void {
       "Cannot register resources on `s` after its `view`/`when`/`match`/`each` setup callback has returned. Manage dynamic resources with `scopeOne()` / `scopeSet()` / `scopeMap()` created during setup, or use `when`/`match`/`each`.",
     );
   }
-  if (dev_minScopeId && dev_getScopeId(s) < dev_minScopeId) {
+  if (dev_minScopeId && (dev_scopeIds.get(s) as number) < dev_minScopeId) {
     throw new Error(
       "Outer `ViewScope` cannot register resources or child views inside a nested `view`/`when`/`match`/`each` callback. Use the callback's own `s` parameter instead.",
     );
@@ -63,7 +57,7 @@ export function dev_sealSetupScope(s: Scope): void {
 /** @internal */
 export function dev_runInBranchScope<R>(sub: Scope, fn: () => R): R {
   const prevMin = dev_minScopeId;
-  dev_minScopeId = dev_getScopeId(sub);
+  dev_minScopeId = dev_scopeIds.get(sub) as number;
   try {
     return fn();
   } finally {
@@ -81,14 +75,164 @@ export function dev_hasDynamicAnchor(node: Node): boolean {
   return false;
 }
 
-const ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__PURE__ */ (() => {
-  class ViewScopeClass extends AbstractScope {
-    view<T extends Node>(v: View<T>): T;
-    view<T extends Node>(v: View<T> | null | undefined | false): T | null;
-    view<T extends Node>(v: View<T> | null | undefined | false): T | null {
-      return v == null || v === false ? null : this.use(v).el;
+function dev_assertHProps(props: Record<string, any>): void {
+  if (isView(props)) {
+    throw new TypeError("Adopt a child View with s.h(child) before passing it as a child.");
+  }
+  for (const key in props) {
+    if (key === "class") {
+      throw new TypeError(
+        's.h() does not accept "class". Use "className" (with cls() for reactive classes) or bindClassToggle() in setup.',
+      );
+    }
+    if (key === "ref") {
+      throw new TypeError('s.h() does not accept "ref". Use "setup" or assign the returned element directly.');
+    }
+    if (key === "on") {
+      const val = props[key];
+      if (val != null && typeof val === "object") {
+        for (const event in val) {
+          if (isReadable(val[event])) {
+            throw new TypeError(`s.h() "on.${event}" expects a fixed event handler, not a Readable.`);
+          }
+        }
+      }
     }
   }
+}
+
+function dev_assertHChild(child: unknown, scope: Scope): void {
+  if (isView(child) || typeof child === "function") {
+    throw new TypeError("Use s.h(Child()) to adopt a component before insertion.");
+  }
+  if (isNode(child)) {
+    dev_assertFragmentOwner(child, scope);
+  }
+}
+
+function applyProp(scope: Scope, node: HTMLElement, key: string, value: any): void {
+  // HTML className is writable here even though the public bindProp excludes it.
+  if (isReadable(value)) scope.use(bindProp(node, key as WritableDomProp<HTMLElement>, value));
+  else (node as any)[key] = value;
+}
+
+// Accepts a single child (recursing only on real Arrays) instead of `(list, start)`
+// so `scopeH` never passes `arguments` to a helper (avoiding V8 arguments escape /
+// heap allocation and keeping the array loop monomorphic).
+function appendChild(scope: Scope, node: HTMLElement, child: any): void {
+  if (child == null || child === false) return;
+  if (Array.isArray(child)) {
+    for (let i = 0; i < child.length; i++) appendChild(scope, node, child[i]);
+  } else if (isReadable(child)) {
+    const text = document.createTextNode("");
+    scope.use(bindText(text, child));
+    node.append(text);
+  } else {
+    if (__DEV__) dev_assertHChild(child, scope);
+    node.append(child);
+  }
+}
+
+// Kept as a module top-level function (attached to `ViewScopeClass.prototype.h` below)
+// rather than a class method inside the IIFE or a shared `buildHTML(..., scope?)` helper:
+// 1. Inside the IIFE/class, minified local names shift relative to top-level `el()`/`svg()`
+//    and lose gzip dictionary sharing across their parallel DOM-building loops.
+// 2. Sharing a `buildHTML` helper with `el()` causes esbuild consumers of static `el()` to
+//    bundle `bind*`/`listen` (no cross-function `scope === undefined` constant propagation)
+//    and escapes `arguments`.
+// Keep `arguments` strictly indexed in place (never pass `arguments` out or spread `...rest`).
+function scopeH(this: OwnedViewScope, first: any, props?: any): any {
+  if (__DEV__) dev_assertValidScope(this);
+  if (typeof first !== "string") {
+    if (first == null || first === false) {
+      if (this.disposed) this.use(undefined);
+      return null;
+    }
+    if (__DEV__ && !isView(first)) {
+      throw new TypeError(
+        typeof first === "function"
+          ? "Call the component first: s.h(Child())."
+          : "s.h() expects a View, an HTML tag, or null | undefined | false.",
+      );
+    }
+    return this.use(first).el;
+  }
+  if (this.disposed) this.use(undefined);
+  const node = document.createElement(first);
+  let start = 1;
+
+  if (
+    typeof props === "object" &&
+    props !== null &&
+    !("nodeType" in props) &&
+    !Array.isArray(props) &&
+    !isReadable(props)
+  ) {
+    if (__DEV__) dev_assertHProps(props);
+    start = 2;
+    for (const key in props) {
+      const val = props[key];
+      if (val === undefined || key === "value" || key === "checked" || key === "setup") continue;
+      if (key === "attrs") {
+        for (const attr in val) {
+          const v = val[attr];
+          if (isReadable(v)) this.use(bindAttr(node, attr, v));
+          else setAttr(node, attr, v);
+        }
+      } else if (key === "style") {
+        for (const prop in val) {
+          const v = val[prop];
+          if (isReadable(v)) this.use(bindStyle(node, prop as StyleProp, v));
+          else setStyle(node.style, prop, v);
+        }
+      } else if (key === "on") {
+        for (const event in val) {
+          const fn = val[event];
+          if (fn !== undefined) this.use(listen(node, event, fn));
+        }
+      } else applyProp(this, node, key, val);
+    }
+  }
+
+  if (arguments.length === start + 1 && isReadable(arguments[start])) {
+    this.use(bindText(node, arguments[start]));
+  } else {
+    for (let i = start; i < arguments.length; i++) {
+      appendChild(this, node, arguments[i]);
+    }
+  }
+
+  if (start === 2) {
+    if (props.value !== undefined) applyProp(this, node, "value", props.value);
+    if (props.checked !== undefined) applyProp(this, node, "checked", props.checked);
+    if (__DEV__) {
+      const result = props.setup?.(node, this);
+      if (props.setup) {
+        if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function") {
+          throw new TypeError("Element setup must be synchronous.");
+        }
+        if (arguments.length === 3 && isReadable(arguments[2])) {
+          dev_assertTextOnly(node);
+        }
+      }
+    } else {
+      props.setup?.(node, this);
+    }
+  }
+
+  return node;
+}
+
+const ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__PURE__ */ (() => {
+  class ViewScopeClass extends AbstractScope {
+    declare h: ViewScope["h"];
+    getH(): H {
+      return this.h.bind(this) as H;
+    }
+  }
+  // Attach top-level `scopeH` instead of defining `h()` inside the class body;
+  // see the comment above `scopeH` for why keeping it top-level matters for gzip.
+  ViewScopeClass.prototype.h = scopeH;
   return ViewScopeClass;
 })();
 
@@ -96,10 +240,11 @@ const dev_ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__
   class DevViewScopeClass extends ViewScopeImpl {
     override use<T extends DisposableLike | null | undefined>(value: T): T {
       dev_assertValidScope(this);
+      super.use(value);
       if (isView(value) && dynamicFrags.has(value.el)) {
-        dev_adoptedDynamicFrags.add(value.el);
+        dev_adoptedDynamicFrags.set(value.el, this);
       }
-      return super.use(value);
+      return value;
     }
 
     override useAll(items: Iterable<DisposableLike | null | undefined>): void {
@@ -111,44 +256,30 @@ const dev_ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__
       dev_assertValidScope(this);
       return super.adopt(value, onDispose);
     }
-
-    override view<T extends Node>(v: View<T>): T;
-    override view<T extends Node>(v: View<T> | null | undefined | false): T | null;
-    override view<T extends Node>(v: View<T> | null | undefined | false): T | null {
-      dev_assertValidScope(this);
-      if (v == null || v === false) {
-        return null;
-      }
-      if (!isView(v)) {
-        throw new TypeError(
-          "s.view() expects a View ({ el: Node, dispose() }) or null | undefined | false. Use s.use() for Disposers or other disposables.",
-        );
-      }
-      if (dynamicFrags.has(v.el)) {
-        dev_adoptedDynamicFrags.add(v.el);
-      }
-      return super.use(v).el;
-    }
   }
   return DevViewScopeClass;
 })();
 
-/** @internal */
-export function createViewScope(options?: ScopeOptions): OwnedViewScope {
-  return __DEV__ ? new dev_ViewScopeImpl(options) : new ViewScopeImpl(options);
+/**
+ * Create an independently owned {@link ViewScope}. Dispose it on construction failure and teardown.
+ *
+ * @category Views & Control Flow
+ */
+export function viewScope(options?: ScopeOptions): OwnedScope<ViewScope> {
+  if (__DEV__) {
+    const s = new dev_ViewScopeImpl(options);
+    dev_scopeIds.set(s, dev_nextScopeId++);
+    return s;
+  }
+  return new ViewScopeImpl(options);
 }
 
 /**
  * Builds a self-owning {@link View} (`{ el, dispose }`) backed by its own {@link ViewScope}.
  *
- * Inside `fn(s)`, construct static DOM with {@link el} / {@link svg}, adopt child views inline
- * with `s.view(Child())` / `s.view(when(...))`, and register bindings or widgets with `s.use(...)`
- * / `s.useAll(...)`. If `fn` throws during setup, all resources already registered on `s` are
- * disposed automatically before rethrowing.
- *
- * To keep the tree in one expression, assign a node to a local variable where it appears
- * in the tree. A local function called during setup can register resources on `s` and
- * return a native node. The enclosing view disposes those resources.
+ * Use `s.h(tag, props?, ...children)` for HTML with scoped bindings, or adopt a child
+ * immediately with `s.h(Child())`. Register additional resources individually with `s.use`.
+ * If setup throws, the scope releases everything registered so far.
  *
  * @param fn - Setup callback receiving a {@link ViewScope} `s` and returning a root `Node` or child `View`.
  * @param options - Optional `@embra/disposable` `ScopeOptions` (e.g. `{ name }` for `@embra/disposable/debug`; ignored in production).
@@ -156,22 +287,15 @@ export function createViewScope(options?: ScopeOptions): OwnedViewScope {
  *
  * @example
  * ```ts
- * import { bindText, el, listen, mount, view } from "@embra/dom";
+ * import { mount, view } from "@embra/dom";
  * import { writable } from "@embra/reactivity";
  *
  * const Counter = () =>
  *   view((s) => {
- *     const count$ = writable(0);
- *     let label: HTMLSpanElement;
- *     const root = el("div", (label = el("span")), incrementButton());
- *     s.use(bindText(label, count$));
- *     return root;
- *
- *     function incrementButton() {
- *       const button = el("button", { type: "button" }, "+1");
- *       s.use(listen(button, "click", () => count$.update((n) => n + 1)));
- *       return button;
- *     }
+ *     const count$ = s.use(writable(0));
+ *     return s.h("button", {
+ *       on: { click: () => count$.update(n => n + 1) },
+ *     }, "Count: ", count$);
  *   });
  *
  * const unmount = mount(document.body, Counter());
@@ -182,12 +306,13 @@ export function createViewScope(options?: ScopeOptions): OwnedViewScope {
  */
 export function view<T extends Node>(fn: (s: ViewScope) => T | View<T>, options?: ScopeOptions): View<T> {
   const s = __DEV__
-    ? createViewScope(options?.name !== undefined ? options : fn.name ? { name: fn.name } : options)
-    : createViewScope();
+    ? viewScope(options?.name !== undefined ? options : fn.name ? { name: fn.name } : options)
+    : viewScope();
   try {
     const res = __DEV__ ? dev_runInBranchScope(s, () => fn(s)) : fn(s);
     const root = isView(res) ? (s.use(res).el as T) : res;
     if (__DEV__) {
+      dev_assertFragmentOwner(root, s);
       dev_sealSetupScope(s);
     }
     return { el: root, dispose: s.dispose };

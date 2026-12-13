@@ -1,4 +1,5 @@
-export { bindAttr, bindChecked, bindClass, bindClassToggle, bindProp, bindStyle, bindText, bindValue } from "./bind";
+export { bindAttr, bindChecked, bindClassToggle, bindProp, bindStyle, bindText, bindValue } from "./bind";
+export { cls } from "./cls";
 export { each, match, when } from "./control-flow";
 export { el, svg } from "./el";
 export { listen } from "./listen";
@@ -7,11 +8,17 @@ export { trackDragOver, trackFocus, trackPointerDrag, trackSize } from "./track"
 export type {
   AttrValue,
   BranchResult,
+  ClassInput,
+  ClassValue,
+  ClsResult,
   DragOverHandlers,
   DynamicFragment,
   ElChild,
   ElementOf,
   ElProps,
+  H,
+  HChild,
+  HProps,
   MountHost,
   MountTarget,
   PointerDragHandlers,
@@ -29,4 +36,4 @@ export type {
   ViewScope,
   WritableDomProp,
 } from "./types";
-export { mount, view } from "./view";
+export { mount, view, viewScope } from "./view";

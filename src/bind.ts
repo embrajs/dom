@@ -1,9 +1,7 @@
 import type { Disposer } from "@embra/disposable";
 import type { Readable, Writable } from "@embra/reactivity";
-import { dev_assertAttr, setStyle } from "./shared";
+import { dev_assertAttr, dev_assertTextOnly, setStyle } from "./shared";
 import type { AttrValue, StyleProp, StyleValue, WritableDomProp } from "./types";
-
-const EMPTY_TOKENS: readonly string[] = [];
 
 /**
  * Binds `node.textContent` to a reactive `Readable` (`null` and `undefined` render as `""`;
@@ -24,17 +22,14 @@ const EMPTY_TOKENS: readonly string[] = [];
  * @category Bindings
  */
 export function bindText(node: Element | Text, value$: Readable<string | number | null | undefined>): Disposer {
-  if (
-    __DEV__ &&
-    node.nodeType === 1 /* ELEMENT_NODE */ &&
-    (node.childNodes.length > 1 || (node.firstChild !== null && node.firstChild.nodeType !== 3)) /* TEXT_NODE */
-  ) {
-    throw new Error(
-      "bindText() target Element has non-text or multiple child nodes; setting textContent would destroy them. Bind a dedicated Text node (document.createTextNode('')) instead.",
-    );
-  }
   let prev = node.textContent;
   return value$.subscribe((v) => {
+    if (__DEV__) {
+      if (v != null && typeof v !== "string" && typeof v !== "number") {
+        throw new TypeError("bindText() expects a string, number, null or undefined.");
+      }
+      dev_assertTextOnly(node);
+    }
     const next = v == null ? "" : String(v);
     if (next !== prev) {
       prev = next;
@@ -141,40 +136,6 @@ export function bindStyle(el: HTMLElement | SVGElement, prop: StyleProp, value$:
       prev = next;
       setStyle(style, prop, next);
     }
-  });
-}
-
-/**
- * Incrementally synchronizes a whitespace-separated list of dynamic class tokens onto `el.classList`
- * without disturbing static classes (e.g. SSR/Tailwind base classes) or tokens owned by other
- * `bindClass` / `bindClassToggle` bindings.
- *
- * Works on both HTML and SVG elements. Managed tokens must not overlap with static classes or other
- * class bindings on the same element. Disposing only unsubscribes and leaves current classes intact.
- *
- * @param el - Target HTML or SVG element.
- * @param tokens$ - Reactive whitespace-separated class string (or falsy to remove managed tokens).
- * @returns A `Disposer` that stops the subscription.
- *
- * @category Bindings
- */
-export function bindClass(el: Element, tokens$: Readable<string | null | undefined | false>): Disposer {
-  const list = el.classList;
-  let prev: readonly string[] = EMPTY_TOKENS;
-  return tokens$.subscribe((raw) => {
-    const trimmed = raw ? raw.trim() : "";
-    const next = trimmed ? trimmed.split(/\s+/) : EMPTY_TOKENS;
-    for (const t of prev) {
-      if (!next.includes(t)) {
-        list.toggle(t, false);
-      }
-    }
-    for (const t of next) {
-      if (!prev.includes(t)) {
-        list.toggle(t, true);
-      }
-    }
-    prev = next;
   });
 }
 
