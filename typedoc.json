@@ -1,6 +1,6 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "categoryOrder": ["Core", "Control Flow", "Bindings & Events", "Utilities", "Types", "*"],
+  "categoryOrder": ["Elements", "Bindings", "Views & Control Flow", "Events & Observers", "Types", "*"],
   "cleanOutputDir": true,
   "customCss": "./assets/docs.css",
   "entryPoints": ["./src/index.ts"],

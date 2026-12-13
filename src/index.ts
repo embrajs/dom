@@ -1,34 +1,30 @@
+export { bindAttr, bindChecked, bindClass, bindClassToggle, bindProp, bindStyle, bindText, bindValue } from "./bind";
 export { each, match, when } from "./control-flow";
-export { createH, view } from "./dom";
+export { el, svg } from "./el";
 export { listen } from "./listen";
-export { mount } from "./mount";
-export { svg } from "./svg";
+export { isView } from "./shared";
 export { trackDragOver, trackFocus, trackPointerDrag, trackSize } from "./track";
 export type {
-  AttrInput,
   AttrValue,
-  BindSpec,
   BranchResult,
-  Child,
-  Children,
-  ClassInput,
-  ClassValue,
   DragOverHandlers,
+  ElChild,
   ElementOf,
-  EventHandlers,
-  H,
-  MaybeReadable,
+  ElProps,
   MountHost,
   MountTarget,
   PointerDragHandlers,
   Present,
   ResizeCallback,
-  StyleInput,
+  StyleMap,
+  StyleProp,
   StyleValue,
-  SvgBindSpec,
+  SvgAttrs,
   SvgElementOf,
   SvgTagName,
   TagName,
   View,
+  ViewScope,
+  WritableDomProp,
 } from "./types";
-export { isView } from "./utils";
+export { mount, view } from "./view";

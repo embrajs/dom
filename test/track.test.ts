@@ -1,6 +1,6 @@
 import { trackLeaks } from "@embra/disposable/debug";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { trackDragOver, trackFocus, trackPointerDrag, trackSize, view } from "../src";
+import { el, trackDragOver, trackFocus, trackPointerDrag, trackSize, view } from "../src";
 
 class MockResizeObserver {
   static instances: MockResizeObserver[] = [];
@@ -271,23 +271,21 @@ describe("trackPointerDrag", () => {
       const onEnd = vi.fn();
       let handle!: HTMLDivElement;
 
-      const v = view((h) => {
-        handle = h("div", {
-          class: "sash",
-          ref: (el) => {
-            el.setPointerCapture = setCapture;
-            el.releasePointerCapture = releaseCapture;
-            return trackPointerDrag(el, {
-              onStart: (e) => {
-                if (e.button !== 0) {
-                  return false;
-                }
-              },
-              onMove,
-              onEnd,
-            });
-          },
-        });
+      const v = view((s) => {
+        handle = el("div", { className: "sash" });
+        handle.setPointerCapture = setCapture;
+        handle.releasePointerCapture = releaseCapture;
+        s.use(
+          trackPointerDrag(handle, {
+            onStart: (e) => {
+              if (e.button !== 0) {
+                return false;
+              }
+            },
+            onMove,
+            onEnd,
+          }),
+        );
         return handle;
       });
 
@@ -411,11 +409,10 @@ describe("trackDragOver", () => {
       const onEnter = vi.fn();
       const onLeave = vi.fn();
       const onDrop = vi.fn();
-      const v = view((h) =>
-        h("div", {
-          ref: () => trackDragOver(zone, { onEnter, onLeave, onDrop }),
-        }),
-      );
+      const v = view((s) => {
+        s.use(trackDragOver(zone, { onEnter, onLeave, onDrop }));
+        return el("div");
+      });
 
       // Stray dragleave at depth 0 is ignored
       zone.dispatchEvent(new Event("dragleave", { bubbles: true }));

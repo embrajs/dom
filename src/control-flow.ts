@@ -1,26 +1,35 @@
-import { type Scope, scope, scopeMap, scopeOne } from "@embra/disposable";
+import { type Disposer, type ScopeOptions, scope, scopeMap, scopeOne } from "@embra/disposable";
+import { isReadable, type Owned, type Readable, type Writable, writable } from "@embra/reactivity";
+import { isView, toNodes } from "./shared";
+import type { BranchResult, Present, View, ViewScope } from "./types";
 import {
-  type Cleanup,
-  isReadable,
-  type Owned,
-  type Readable,
-  type ReadonlyReactiveList,
-  type Writable,
-  writable,
-} from "@embra/reactivity";
-import { createH, dev_runInBranchScope, dev_sealSetupScope } from "./dom";
-import type { BranchResult, H, Present, View } from "./types";
-import { isView, toNodes } from "./utils";
+  createViewScope,
+  dev_adoptedDynamicFrags,
+  dev_dynamicAnchors,
+  dev_hasDynamicAnchor,
+  dev_runInBranchScope,
+  dev_sealSetupScope,
+  dynamicFrags,
+  type OwnedViewScope,
+} from "./view";
 
 interface KeyedEntry<T> {
   item_: Owned<Writable<T>>;
   index_: Owned<Writable<number>>;
   nodes_: ChildNode[];
   gen_: number;
+  dispose: Disposer;
 }
 
 const EMPTY = {};
 const EMPTY_NODES: ChildNode[] = [];
+const isPresent = (val: any) => val != null && val !== false;
+
+const dev_whenOpt: ScopeOptions = { name: "when" };
+const dev_matchOpt: ScopeOptions = { name: "match" };
+const dev_eachOpt: ScopeOptions = { name: "each" };
+const dev_branchOpt: ScopeOptions = { name: "branch" };
+const dev_rowOpt: ScopeOptions = { name: "row" };
 
 function removeNodes(nodes: ChildNode[]): void {
   for (const node of nodes) {
@@ -28,11 +37,41 @@ function removeNodes(nodes: ChildNode[]): void {
   }
 }
 
-function mountBranchNodes(result: BranchResult, sub: Scope): ChildNode[] {
+function dev_assertEachRoot(result: BranchResult): void {
+  if (result) {
+    const isV = isView(result);
+    const target = isV ? result.el : result;
+    if (dynamicFrags.has(target)) {
+      if (isV) {
+        result.dispose();
+      }
+      throw new Error(
+        "each() row renderer cannot return a control-flow View (when/match/each) as its top-level root. Wrap it inside a static root Element (e.g. el('li', s.view(...))).",
+      );
+    }
+  }
+}
+
+function mountBranchNodes(result: BranchResult, sub: OwnedViewScope): ChildNode[] {
   if (!result) {
     return EMPTY_NODES;
   }
-  const nodes = toNodes(isView(result) ? sub.use(result).el : result);
+  const isV = isView(result);
+  const target = isV ? sub.use(result).el : result;
+  if (dynamicFrags.has(target)) {
+    if (__DEV__ && !isV && !dev_adoptedDynamicFrags.has(target)) {
+      throw new Error(
+        "Branch renderer received a raw control-flow DocumentFragment without its View. Return the View directly or consume it with s.view().",
+      );
+    }
+    return [target as unknown as ChildNode];
+  }
+  if (__DEV__ && target.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && dev_hasDynamicAnchor(target)) {
+    throw new Error(
+      "Branch renderer cannot return a DocumentFragment containing a control-flow anchor mixed with other nodes. Wrap them in a static root Element.",
+    );
+  }
+  const nodes = toNodes(target);
   if (nodes.length) {
     sub.adopt(nodes, removeNodes);
   }
@@ -40,58 +79,70 @@ function mountBranchNodes(result: BranchResult, sub: Scope): ChildNode[] {
 }
 
 function mountSwitch(
-  label: string,
   source$: Readable<any>,
   cases: Record<any, ((...args: any[]) => BranchResult) | undefined>,
   getKey?: (val: any) => any,
+  devOpt?: ScopeOptions,
 ): View<DocumentFragment> {
   const frag = document.createDocumentFragment();
-  const anchor = document.createComment(label);
+  const anchor = document.createComment(__DEV__ ? (devOpt?.name as string) : "");
   frag.append(anchor);
+  dynamicFrags.add(frag);
+  if (__DEV__) {
+    dev_dynamicAnchors.add(anchor);
+  }
 
-  const branchSlot = scopeOne<Scope>();
+  const owner = __DEV__ ? scope(devOpt) : scope();
+  const branchSlot = owner.use(scopeOne<OwnedViewScope>());
+  owner.use(() => anchor.remove());
+
   let activeKey: any = EMPTY;
   let inner$: Owned<Writable<any>> | null = null;
-  let stop: Cleanup;
 
   try {
-    stop = source$.subscribe((val) => {
-      const key = getKey ? getKey(val) : val;
-      if (key === activeKey) {
-        inner$?.set(val);
-        return;
-      }
-      activeKey = key;
-
-      const handler = Object.hasOwn(cases, key) ? cases[key] : undefined;
-      if (handler) {
-        const sub = branchSlot.use(scope());
-        const childH = createH(sub);
-        inner$ = getKey && key !== false ? sub.use(writable(val)) : null;
-        const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(childH, inner$)) : handler(childH, inner$);
-        const nodes = mountBranchNodes(res, sub);
-        __DEV__ && dev_sealSetupScope(sub);
-        if (nodes.length) {
-          anchor.before(...nodes);
+    owner.use(
+      source$.subscribe((val) => {
+        const key = getKey ? getKey(val) : val;
+        if (key === activeKey) {
+          inner$?.set(val);
+          return;
         }
-      } else {
+
         inner$ = null;
+        activeKey = EMPTY;
         branchSlot.flush();
-      }
-    });
+
+        const handler = key != null && Object.hasOwn(cases, key) ? cases[key] : undefined;
+        if (handler) {
+          const sub = __DEV__ ? createViewScope(dev_branchOpt) : createViewScope();
+          try {
+            const nextInner = getKey && key !== false ? sub.use(writable(val)) : null;
+            const res = __DEV__ ? dev_runInBranchScope(sub, () => handler(sub, nextInner)) : handler(sub, nextInner);
+            const nodes = mountBranchNodes(res, sub);
+            if (__DEV__) {
+              dev_sealSetupScope(sub);
+            }
+            branchSlot.use(sub);
+            inner$ = nextInner;
+            activeKey = key;
+            if (nodes.length) {
+              anchor.before(...nodes);
+            }
+          } catch (err) {
+            sub.dispose();
+            throw err;
+          }
+        } else {
+          activeKey = key;
+        }
+      }),
+    );
   } catch (err) {
-    branchSlot.dispose();
+    owner.dispose();
     throw err;
   }
 
-  return {
-    el: frag,
-    dispose() {
-      stop();
-      anchor.remove();
-      branchSlot.dispose();
-    },
-  };
+  return { el: frag, dispose: owner.dispose };
 }
 
 /**
@@ -99,164 +150,181 @@ function mountSwitch(
  * or `false`; `0` and `""` count as present) and returns a self-owning {@link View} wrapping a
  * native `DocumentFragment`.
  *
- * Subsequent updates while present update `value$` in place without rebuilding DOM.
- * Name the callback's first parameter `h` to shadow any outer `h` and bind inline reactive elements
- * to the branch's child `Scope`, or return a standalone {@link View} component directly.
- * Composes directly into `h(...)`, other control-flow callbacks, or {@link mount}.
+ * Subsequent updates while present update `value$` in place without rebuilding DOM. Consume inline
+ * inside a parent view via `s.view(when(...))` or mount directly via {@link mount}.
  *
  * @param source$ - Reactive source controlling presence and branch payload.
- * @param render - Branch renderer receiving `(h, value$)` when `source$` is present.
- * @param fallback - Optional fallback renderer receiving `(h)` while `source$` is absent.
+ * @param render - Branch renderer receiving `(s, value$)` when `source$` is present.
+ * @param fallback - Optional fallback renderer receiving `(s)` while `source$` is absent.
  * @returns A self-owning {@link View} wrapping the branch's `DocumentFragment`.
  *
- * @category Control Flow
+ * @category Views & Control Flow
  */
 export function when<T>(
   source$: Readable<T>,
-  render: (h: H, value$: Readable<Present<T>>) => BranchResult,
-  fallback?: (h: H) => BranchResult,
+  render: (s: ViewScope, value$: Readable<Present<T>>) => BranchResult,
+  fallback?: (s: ViewScope) => BranchResult,
 ): View<DocumentFragment> {
-  return mountSwitch(
-    __DEV__ ? "when" : "",
-    source$,
-    { true: render, false: fallback },
-    (val) => val != null && val !== false,
-  );
+  const cases = { true: render, false: fallback };
+  return __DEV__ ? mountSwitch(source$, cases, isPresent, dev_whenOpt) : mountSwitch(source$, cases, isPresent);
 }
 
 /**
- * Renders one of several branches matched directly by the primitive value of `source$`,
- * returning a self-owning {@link View} wrapping a native `DocumentFragment`.
+ * Renders one of several branches matched directly by the primitive key of `source$` (clears the
+ * branch when `source$` is `null` or `undefined`), returning a self-owning {@link View} wrapping a
+ * native `DocumentFragment`.
  *
- * @category Control Flow
+ * Note: To match on a nested discriminant field without queue-wave skew against an outer signal,
+ * project it into a flat tagged object via `derived()` and use the 2nd overload so the branch reads
+ * its narrowed `value$` directly.
+ *
+ * @category Views & Control Flow
  */
-export function match<K extends string | number>(
+export function match<K extends string | number | null | undefined>(
   source$: Readable<K>,
-  cases: Partial<Record<K, (h: H) => BranchResult>>,
+  cases: Partial<Record<Exclude<K, null | undefined>, (s: ViewScope) => BranchResult>>,
 ): View<DocumentFragment>;
 /**
- * Renders one of several branches selected by a discriminant property name on `source$`,
- * automatically narrowing `value$` per case and updating same-key changes in place without rebuilding DOM.
+ * Renders one of several branches selected by a discriminant property name `key` on `source$`
+ * (clears the branch when `source$` is `null` or `undefined`), automatically narrowing `value$`
+ * per case and updating same-key changes in place without rebuilding DOM.
  *
- * @category Control Flow
+ * @category Views & Control Flow
  */
-export function match<T, K extends keyof T>(
+export function match<T, K extends keyof NonNullable<T>>(
   source$: Readable<T>,
-  key: T[K] extends string | number ? K : never,
+  key: NonNullable<T>[K] extends string | number ? K : never,
   cases: {
-    [P in T[K] & (string | number)]?: (h: H, value$: Readable<Extract<T, Record<K, P>>>) => BranchResult;
+    [P in NonNullable<T>[K] & (string | number)]?: (
+      s: ViewScope,
+      value$: Readable<Extract<NonNullable<T>, Record<K, P>>>,
+    ) => BranchResult;
   },
 ): View<DocumentFragment>;
-/**
- * Renders one of several branches selected by `keyFn`, updating same-key changes in place without rebuilding DOM.
- *
- * @category Control Flow
- */
-export function match<T, K extends string | number>(
-  source$: Readable<T>,
-  keyFn: (value: T) => K,
-  cases: Partial<Record<K, (h: H, value$: Readable<T>) => BranchResult>>,
-): View<DocumentFragment>;
 export function match(source$: Readable<any>, keyOrCases: any, maybeCases?: any): View<DocumentFragment> {
-  return mountSwitch(
-    __DEV__ ? "match" : "",
-    source$,
-    maybeCases ?? keyOrCases,
-    maybeCases === undefined ? undefined : typeof keyOrCases === "function" ? keyOrCases : (val) => val[keyOrCases],
-  );
+  const cases = maybeCases ?? keyOrCases;
+  const getKey = maybeCases === undefined ? undefined : (val: any) => (val == null ? val : val[keyOrCases]);
+  return __DEV__ ? mountSwitch(source$, cases, getKey, dev_matchOpt) : mountSwitch(source$, cases, getKey);
 }
 
 /**
- * Renders a keyed reactive list from a `Readable<readonly T[]>` or `ReadonlyReactiveList<T>`,
- * returning a self-owning {@link View} wrapping a native `DocumentFragment`.
+ * Renders a keyed reactive list from any `Readable<Iterable<T>>` (arrays, `ReactiveList.$`,
+ * `ReactiveSet.$`, or `ReactiveMap.$`), returning a self-owning {@link View} wrapping a native
+ * `DocumentFragment`.
  *
- * Each unique key renders once with `(h, item$, index$)`, where `h` is bound to a per-key `Scope`.
- * Untouched DOM nodes stay in place to preserve focus, scroll position, and transitions.
- * Composes directly into `h(...)`, other control-flow callbacks, or {@link mount}.
+ * Each unique key renders once with `(s, item$, index$)`, where `s` is a per-key {@link ViewScope}.
+ * Reordering connected sibling nodes uses native `parent.moveBefore` when available to preserve
+ * focus, iframe, and Custom Element state, falling back to `cursor.before`.
  *
- * @param source$ - Reactive array or `@embra/reactivity` `ReadonlyReactiveList`.
+ * Note: For `ReactiveMap.$`, each iteration yields fresh `[key, value]` tuples; consider storing
+ * entries in a `ReactiveList` if avoiding per-update tuple allocation matters on hot lists.
+ *
+ * @param source$ - Reactive `Iterable<T>` source (pass `collection.$` for reactive collections).
  * @param keyFn - Extracts a stable unique key (`string | number`) for each item.
- * @param render - Row renderer receiving `(h, item$, index$)`.
+ * @param render - Row renderer receiving `(s, item$, index$)` and returning a static root node or `View`.
  * @returns A self-owning {@link View} wrapping the list's `DocumentFragment`.
  *
- * @category Control Flow
+ * @category Views & Control Flow
  */
 export function each<T, K extends string | number>(
-  source$: Readable<readonly T[]> | ReadonlyReactiveList<T>,
+  source$: Readable<Iterable<T>>,
   keyFn: (item: T) => K,
-  render: (h: H, item$: Readable<T>, index$: Readable<number>) => BranchResult,
+  render: (s: ViewScope, item$: Readable<T>, index$: Readable<number>) => BranchResult,
 ): View<DocumentFragment> {
+  if (__DEV__ && !isReadable(source$)) {
+    throw new TypeError(
+      "each() expects a Readable<Iterable<T>>. For ReactiveList / ReactiveSet / ReactiveMap, pass `collection.$` instead of the collection itself.",
+    );
+  }
+
   const frag = document.createDocumentFragment();
   const anchor = document.createComment(__DEV__ ? "each" : "");
   frag.append(anchor);
+  dynamicFrags.add(frag);
+  if (__DEV__) {
+    dev_dynamicAnchors.add(anchor);
+  }
 
-  const entries = scopeMap<K>();
+  const owner = __DEV__ ? scope(dev_eachOpt) : scope();
+  const entries = owner.use(scopeMap<K>());
+  owner.use(() => anchor.remove());
   let gen = 0;
-  let stop: Cleanup;
 
   try {
-    stop = (isReadable(source$) ? source$ : source$.$).subscribe((raw: any) => {
-      const items: readonly T[] = Array.isArray(raw) ? raw : raw.array;
-      const nextEntries: KeyedEntry<T>[] = [];
-      const run = ++gen;
+    owner.use(
+      source$.subscribe((items) => {
+        const nextEntries: KeyedEntry<T>[] = [];
+        const run = ++gen;
+        let i = 0;
 
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const key = keyFn(item);
-        let entry = entries.get(key) as KeyedEntry<T> | undefined;
-        if (entry) {
-          if (__DEV__ && entry.gen_ === run) {
-            throw new Error(`Duplicate key in each: ${String(key)}`);
+        for (const item of items) {
+          const key = keyFn(item);
+          let entry = entries.get(key) as KeyedEntry<T> | undefined;
+          if (entry) {
+            if (__DEV__ && entry.gen_ === run) {
+              throw new Error(`Duplicate key in each: ${String(key)}`);
+            }
+            entry.gen_ = run;
+            entry.item_.set(item);
+            entry.index_.set(i);
+          } else {
+            const sub = __DEV__ ? createViewScope(dev_rowOpt) : createViewScope();
+            try {
+              const item_ = sub.use(writable(item));
+              const index_ = sub.use(writable(i));
+              const res = __DEV__
+                ? dev_runInBranchScope(sub, () => render(sub, item_, index_))
+                : render(sub, item_, index_);
+              if (__DEV__) {
+                dev_assertEachRoot(res);
+              }
+              const nodes_ = mountBranchNodes(res, sub);
+              if (__DEV__) {
+                dev_sealSetupScope(sub);
+              }
+              entry = entries.use(key, { item_, index_, nodes_, gen_: run, dispose: sub.dispose });
+            } catch (err) {
+              sub.dispose();
+              throw err;
+            }
           }
-          entry.gen_ = run;
-          entry.item_.set(item);
-          entry.index_.set(i);
-        } else {
-          const sub = scope();
-          const childH = createH(sub);
-          const item_ = sub.use(writable(item));
-          const index_ = sub.use(writable(i));
-          entry = entries.adopt(key, { item_, index_, nodes_: EMPTY_NODES, gen_: run }, sub.dispose);
-          const res = __DEV__
-            ? dev_runInBranchScope(sub, () => render(childH, item_, index_))
-            : render(childH, item_, index_);
-          entry.nodes_ = mountBranchNodes(res, sub);
-          __DEV__ && dev_sealSetupScope(sub);
+          nextEntries.push(entry);
+          i++;
         }
-        nextEntries.push(entry);
-      }
 
-      if (entries.size > nextEntries.length) {
-        for (const key of entries.keys()) {
-          if ((entries.get(key) as KeyedEntry<T>).gen_ !== run) {
-            entries.flush(key);
+        if (entries.size > nextEntries.length) {
+          for (const key of entries.keys()) {
+            if ((entries.get(key) as KeyedEntry<T>).gen_ !== run) {
+              entries.flush(key);
+            }
           }
         }
-      }
 
-      let cursor: ChildNode = anchor;
-      for (let i = nextEntries.length - 1; i >= 0; i--) {
-        const nodes = nextEntries[i].nodes_;
-        for (let j = nodes.length - 1; j >= 0; j--) {
-          const node = nodes[j];
-          if (node.nextSibling !== cursor) {
-            cursor.before(node);
+        const parent = anchor.parentNode as
+          | (ParentNode & { moveBefore?: (node: Node, child: Node | null) => void })
+          | null;
+        const move = parent?.isConnected && typeof parent.moveBefore === "function";
+        let cursor: ChildNode = anchor;
+        for (let idx = nextEntries.length - 1; idx >= 0; idx--) {
+          const nodes = nextEntries[idx].nodes_;
+          for (let j = nodes.length - 1; j >= 0; j--) {
+            const node = nodes[j];
+            if (node.nextSibling !== cursor) {
+              if (move && node.parentNode === parent) {
+                (parent as { moveBefore: (node: Node, child: Node | null) => void }).moveBefore(node, cursor);
+              } else {
+                cursor.before(node);
+              }
+            }
+            cursor = node;
           }
-          cursor = node;
         }
-      }
-    });
+      }),
+    );
   } catch (err) {
-    entries.dispose();
+    owner.dispose();
     throw err;
   }
 
-  return {
-    el: frag,
-    dispose() {
-      stop();
-      anchor.remove();
-      entries.dispose();
-    },
-  };
+  return { el: frag, dispose: owner.dispose };
 }

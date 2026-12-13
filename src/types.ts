@@ -1,41 +1,4 @@
-import type { DisposableLike, Disposer, IDisposable, Scope } from "@embra/disposable";
-import type { Readable } from "@embra/reactivity";
-
-/**
- * Either a static value `T` or a reactive `Readable<T>`.
- * Plain `() => T` thunks are intentionally not accepted — derive explicitly with `derived()` or `computed()`.
- *
- * @category Types
- */
-export type MaybeReadable<T> = T | Readable<T>;
-
-/**
- * Pure (non-reactive) class value accepted inside a `Readable` (no nested `Readable`s).
- * Supports strings, falsy/boolean values (ignored when non-string, matching `clsx`), boolean maps,
- * and arbitrarily nested arrays.
- *
- * @category Types
- */
-export type ClassValue =
-  | string
-  | boolean
-  | null
-  | undefined
-  | Readonly<Record<string, boolean | null | undefined>>
-  | readonly ClassValue[];
-
-/**
- * Accepted forms for `class` bindings (sets `el.className`):
- * - Static or reactive `ClassValue` (strings, falsy values, boolean maps, or nested arrays)
- * - A static map of class tokens to `MaybeReadable<boolean | null | undefined>`
- * - Arbitrarily nested static arrays mixing any of the above (no nested `Readable` inside a `Readable`)
- *
- * @category Types
- */
-export type ClassInput =
-  | MaybeReadable<ClassValue>
-  | Readonly<Record<string, MaybeReadable<boolean | null | undefined>>>
-  | readonly ClassInput[];
+import type { Disposer, IDisposable, Scope } from "@embra/disposable";
 
 /**
  * CSS style property value. Only explicit CSS strings are accepted (e.g. `"12px"`, `"50%"`, `"0.5"`).
@@ -46,24 +9,38 @@ export type ClassInput =
  */
 export type StyleValue = string | null | undefined;
 
-type StyleMap<V> = {
-  [K in keyof CSSStyleDeclaration as CSSStyleDeclaration[K] extends string
-    ? K extends "length" | "parentRule" | "cssText"
+type StandardStyleProp = {
+  [K in keyof CSSStyleDeclaration]: K extends string
+    ? string extends K
       ? never
-      : K
-    : never]?: V;
-} & {
-  [customProp: `--${string}`]: V;
-};
+      : CSSStyleDeclaration[K] extends string
+        ? K extends "length" | "parentRule" | "cssText"
+          ? never
+          : K
+        : never
+    : never;
+}[keyof CSSStyleDeclaration];
 
 /**
- * Accepted forms for `style` bindings (property-level `CSSStyleDeclaration` operations):
- * - A static map of camelCase CSS properties / `--custom-properties` to `StyleValue | Readable<StyleValue>`
- * - A reactive `Readable` producing a plain style map (removed/empty properties call `removeProperty`)
+ * Valid CSS property key for {@link bindStyle}: any writable camelCase `CSSStyleDeclaration`
+ * property or `--custom-property`.
  *
  * @category Types
  */
-export type StyleInput = StyleMap<MaybeReadable<StyleValue>> | Readable<StyleMap<StyleValue>>;
+export type StyleProp = StandardStyleProp | `--${string}`;
+
+/**
+ * Static inline style map accepted by {@link el} `props.style`, keyed by standard camelCase CSS
+ * properties and `--custom-properties`.
+ *
+ * @typeParam V - Property value type (defaults to {@link StyleValue}).
+ * @category Types
+ */
+export type StyleMap<V = StyleValue> = {
+  [K in StandardStyleProp]?: V;
+} & {
+  [customProp: `--${string}`]: V;
+};
 
 /**
  * DOM attribute value. `false`, `null`, and `undefined` remove the attribute; `true` sets `""`;
@@ -72,19 +49,6 @@ export type StyleInput = StyleMap<MaybeReadable<StyleValue>> | Readable<StyleMap
  * @category Types
  */
 export type AttrValue = string | number | boolean | null | undefined;
-
-/**
- * Accepted forms for `attrs` bindings:
- * - A static map of DOM attribute names to `AttrValue | Readable<AttrValue>`
- * - A reactive `Readable` producing a plain attribute map (removed/false/null/undefined keys call `removeAttribute`)
- *
- * @category Types
- */
-export type AttrInput =
-  | Readonly<Record<string, MaybeReadable<AttrValue>>>
-  | Readable<Readonly<Record<string, AttrValue>>>;
-
-type AnyEventHandler = { bivarianceHack(event: Event): void }["bivarianceHack"];
 
 /**
  * Callback invoked by {@link trackSize} with each native `ResizeObserverEntry`.
@@ -123,19 +87,6 @@ export interface DragOverHandlers {
   readonly onDrop?: (event: DragEvent) => void;
 }
 
-/**
- * Typed DOM event listener map keyed by standard event map names (`HTMLElementEventMap` by default,
- * or `SVGElementEventMap` for {@link SvgBindSpec}) or custom event names.
- *
- * @typeParam M - Event map interface (defaults to `HTMLElementEventMap`).
- * @category Types
- */
-export type EventHandlers<M = HTMLElementEventMap> = {
-  [K in keyof M]?: (event: M[K]) => void;
-} & {
-  [event: string]: AnyEventHandler | undefined;
-};
-
 type IfEquals<X, Y, A = X, B = never> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? A : B;
 
 type OmittedDomProp =
@@ -153,81 +104,86 @@ type OmittedDomProp =
   | "outerHTML"
   | "nodeValue";
 
-type DomProps<T extends Element> = {
-  [K in keyof T as K extends string
-    ? K extends OmittedDomProp | `on${string}` | `aria${string}`
+/**
+ * Writable DOM property keys of element `T` accepted by {@link bindProp} and {@link ElProps}.
+ *
+ * Filters out numeric/string index signatures (such as on `HTMLFormElement` and `HTMLSelectElement`),
+ * read-only properties, methods, unsafe HTML/text sinks (`innerHTML`, `outerHTML`, `textContent`, etc.),
+ * inline event handlers (`on*`), `aria*`, `style`, `classList`, and `className`.
+ *
+ * @typeParam T - Target DOM element subtype.
+ * @category Types
+ */
+export type WritableDomProp<T extends Element> = {
+  [K in keyof T]: K extends string
+    ? string extends K
       ? never
-      : NonNullable<T[K]> extends (...args: any[]) => any
+      : K extends OmittedDomProp | `on${string}` | `aria${string}`
         ? never
-        : IfEquals<Pick<T, K>, { -readonly [Q in K]: T[Q] }, K>
-    : never]?: MaybeReadable<T[K]>;
+        : NonNullable<T[K]> extends (...args: any[]) => any
+          ? never
+          : IfEquals<Pick<T, K>, { -readonly [Q in K]: T[Q] }, K>
+    : never;
+}[keyof T];
+
+type NonPropsBrand = {
+  readonly nodeType?: never;
+  readonly subscribe?: never;
+  readonly dispose?: never;
+  readonly [Symbol.iterator]?: never;
 };
 
 /**
- * Static and fine-grained reactive DOM bindings applied by {@link H | h()}.
+ * Static properties accepted as the optional second argument to {@link el}.
  *
- * Accepts the 5 special binding keys (`class`, `style`, `attrs`, `on`, `ref`) plus any writable
- * DOM property of element `T` directly at the top level (e.g. `id`, `disabled`, `type`, `placeholder`,
- * `href`, `tabIndex`, `value`, `checked`). On form controls (`<input>`, `<textarea>`, `<select>`),
- * `value` and `checked` automatically use synchronous controlled binding (two-way with IME and
- * custom-setter snap-back when passed a `Writable`).
+ * Supports `className`, typed `style` ({@link StyleMap}), `attrs` (`setAttribute` / `removeAttribute`),
+ * and any writable DOM property of `T` ({@link WritableDomProp}). Negative brand properties reject
+ * accidental `Node`, `Readable`, `View`, or `Array` arguments at compile time.
  *
- * @typeParam T - The target DOM element type for typed DOM property bindings.
+ * @typeParam T - Target HTML element subtype.
  * @category Types
  */
-export type BindSpec<T extends Element = HTMLElement> = {
-  /** Binds `el.className` from strings, falsy values, token maps, arrays, and single-level `Readable`s. */
-  class?: ClassInput;
-  /** Binds inline CSS properties and `--custom-properties` (no implicit `number -> px` conversion). */
-  style?: StyleInput;
-  /** Binds DOM attributes via `setAttribute` / `removeAttribute` (e.g. `data-*`, `aria-*`, `role`). */
-  attrs?: AttrInput;
-  /** Registers DOM event listeners via `addEventListener`, removed automatically on cleanup. */
-  on?: EventHandlers;
-  /**
-   * Invoked synchronously with the element (after bindings and children in `h()`).
-   * Returning a `DisposableLike` (`() => void`, `{ dispose() }`, or `Scope`) or an array of them
-   * registers each non-nullish cleanup on the active scope automatically.
-   */
-  ref?: (el: T) => DisposableLike | null | undefined | readonly (DisposableLike | null | undefined)[];
-} & DomProps<T>;
-
-/**
- * Static and fine-grained reactive DOM bindings applied by {@link svg}.
- *
- * Accepts the 5 special binding keys (`class`, `style`, `attrs`, `on`, `ref`) plus any SVG/DOM
- * attribute directly at the top level via `setAttribute` / `removeAttribute` (e.g. `viewBox`, `d`,
- * `cx`, `cy`, `r`, `fill`, `stroke`, `"stroke-width"`). `class` automatically binds via
- * `setAttribute("class", ...)` to avoid SVG's read-only `SVGAnimatedString` `className`.
- *
- * @typeParam T - The target `SVGElement` subtype for `ref` inference.
- * @typeParam S - Optional spec shape used internally by {@link svg} to type-check arbitrary top-level attributes strictly.
- * @category Types
- */
-export type SvgBindSpec<T extends SVGElement = SVGElement, S = object> = {
-  /** Binds the SVG `class` attribute from strings, falsy values, token maps, arrays, and single-level `Readable`s. */
-  class?: ClassInput;
-  /** Binds inline CSS properties and `--custom-properties` (no implicit `number -> px` conversion). */
-  style?: StyleInput;
-  /** Binds SVG/DOM attributes via `setAttribute` / `removeAttribute` (e.g. `data-*`, `aria-*`, `role`). */
-  attrs?: AttrInput;
-  /** Registers DOM event listeners via `addEventListener`, removed automatically on cleanup. */
-  on?: EventHandlers<SVGElementEventMap>;
-  /**
-   * Invoked synchronously with the element (after bindings and children in `svg()`).
-   * Returning a `DisposableLike` (`() => void`, `{ dispose() }`, or `Scope`) or an array of them
-   * registers each non-nullish cleanup on the active scope automatically.
-   */
-  ref?: (el: T) => DisposableLike | null | undefined | readonly (DisposableLike | null | undefined)[];
+export type ElProps<T extends Element = HTMLElement> = NonPropsBrand & {
+  /** Static `el.className` string. For reactive classes, use {@link bindClass} or {@link bindClassToggle}. */
+  className?: string;
+  /** Static inline CSS properties and `--custom-properties` (explicit CSS strings only). */
+  style?: StyleMap<StyleValue>;
+  /** Static DOM attributes applied via `setAttribute` / `removeAttribute` (e.g. `data-*`, `aria-*`, `role`). */
+  attrs?: Readonly<Record<string, AttrValue>>;
 } & {
-  [K in Exclude<keyof S & string, "class" | "style" | "attrs" | "on" | "ref">]?: MaybeReadable<AttrValue>;
+  [K in WritableDomProp<T>]?: T[K];
 };
+
+/**
+ * Flat attribute map accepted as the optional second argument to {@link svg}.
+ *
+ * Every key is applied as an SVG/DOM attribute via `setAttribute` / `removeAttribute` (`class` for classes,
+ * CSS string for static `style`). For typed reactive styles, use {@link bindStyle}.
+ *
+ * @category Types
+ */
+export type SvgAttrs = NonPropsBrand & {
+  readonly className?: never;
+  readonly [attr: string]: AttrValue;
+};
+
+/**
+ * Valid static child argument accepted by {@link el} and {@link svg}.
+ *
+ * `null`, `undefined`, and `false` are skipped; `0` and `""` are preserved.
+ * Reactive `Readable`s, `View`s, and arrays are intentionally not accepted — use `bindText()`,
+ * `s.view()`, or rest arguments instead.
+ *
+ * @category Types
+ */
+export type ElChild = Node | string | number | null | undefined | false;
 
 /**
  * A self-owning UI unit pairing its root DOM node with a `dispose()` method.
+ *
  * Created via {@link view}, control flow ({@link when} / {@link match} / {@link each}), or a
- * `class` widget using {@link createH}; composes directly as a child of `h(...)`, a branch result
- * of `when` / `match` / `each`, or a target of {@link mount}.
+ * `class` widget owning a `@embra/disposable` `Scope`. Consume inline inside a parent component with
+ * `s.view(child)` or mount directly with {@link mount}.
  *
  * @typeParam T - The root DOM node type.
  * @category Types
@@ -238,57 +194,50 @@ export interface View<T extends Node = HTMLElement> extends IDisposable {
 }
 
 /**
- * Valid single child accepted by `h(...)`.
+ * Disposal scope passed to {@link view}, {@link when}, {@link match}, and {@link each} callbacks.
+ *
+ * Extends `@embra/disposable` `Scope` (hiding `dispose()` and `flush()` at the type level) with
+ * `s.view(child)`, which adopts a child {@link View} and returns its native root `Node` inline.
  *
  * @category Types
  */
-export type Child =
-  | Node
-  | View<Node>
-  | string
-  | number
-  | Readable<string | number | null | undefined>
-  | null
-  | undefined
-  | false;
+export interface ViewScope extends Scope {
+  /** Adopts `view` into this scope and returns its native root node `view.el`. */
+  view<T extends Node>(view: View<T>): T;
+  /** Adopts `view` when present and returns `view.el`, or returns `null` for `null | undefined | false`. */
+  view<T extends Node>(view: View<T> | null | undefined | false): T | null;
+}
 
 /**
- * Valid children input accepted by `h(...)` — a single {@link Child} or arbitrarily nested static arrays of children.
- *
- * @category Types
- */
-export type Children = Child | readonly Children[];
-
-/**
- * Valid return value of a `when`, `match`, or `each` branch callback.
+ * Valid return value of a {@link when}, {@link match}, or {@link each} branch callback.
  *
  * @category Types
  */
 export type BranchResult = Node | View<Node> | null | undefined | false;
 
 /**
- * Value narrowed by `when` — excludes `null`, `undefined`, and `false` while preserving `0` and `""`.
+ * Value narrowed by {@link when} — excludes `null`, `undefined`, and `false` while preserving `0` and `""`.
  *
  * @category Types
  */
 export type Present<T> = Exclude<T, null | undefined | false>;
 
 /**
- * Host container or comment anchor accepted by {@link mount}.
+ * Host container (`Element`, `ShadowRoot`, `DocumentFragment`) or `Comment` anchor accepted by {@link mount}.
  *
  * @category Types
  */
-export type MountHost = Element | DocumentFragment | Comment;
+export type MountHost = Element | ShadowRoot | DocumentFragment | Comment;
 
 /**
- * Mountable node or {@link View} accepted by {@link mount}.
+ * Mountable native `Node` or {@link View} accepted by {@link mount}.
  *
  * @category Types
  */
 export type MountTarget = Node | View<Node> | null | undefined | false;
 
 /**
- * Valid tag name accepted by `h(...)`: any standard HTML tag with full autocomplete, or a valid
+ * Valid tag name accepted by {@link el}: any standard HTML tag with full autocomplete, or a valid
  * hyphenated custom element tag (per WHATWG spec, preventing accidental HTML-namespace SVG tags).
  *
  * @category Types
@@ -319,24 +268,3 @@ export type SvgTagName = keyof SVGElementTagNameMap;
  * @category Types
  */
 export type SvgElementOf<T extends SvgTagName> = SVGElementTagNameMap[T];
-
-/**
- * Scope-bound real-DOM element builder returned by {@link createH} and passed into {@link view},
- * `when`, `match`, and `each` callbacks.
- *
- * Call directly (`h(tag, spec?, children?)`) to construct real native `HTMLElement`s with
- * static and reactive bindings, or read `h.scope` to register imperative cleanups on the active `Scope`.
- *
- * @category Core
- */
-export interface H {
-  /** Creates a real DOM element from an HTML or custom element tag name. */
-  <T extends TagName>(tag: T): ElementOf<T>;
-  /** Creates a real DOM element with static/reactive bindings and optional children. */
-  <T extends TagName>(tag: T, spec: BindSpec<ElementOf<T>>, children?: Children): ElementOf<T>;
-  /** Creates a real DOM element with children and no bindings spec. */
-  <T extends TagName>(tag: T, children: Children): ElementOf<T>;
-
-  /** The `@embra/disposable` `Scope` owning all bindings, listeners, and adopted child views created by this builder. */
-  readonly scope: Scope;
-}

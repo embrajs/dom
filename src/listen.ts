@@ -23,7 +23,7 @@ import type { Disposer } from "@embra/disposable";
  * }));
  * ```
  *
- * @category Bindings & Events
+ * @category Events & Observers
  */
 export function listen<K extends keyof WindowEventMap>(
   target: Window,
@@ -31,28 +31,28 @@ export function listen<K extends keyof WindowEventMap>(
   listener: (event: WindowEventMap[K]) => void,
   options?: boolean | AddEventListenerOptions,
 ): Disposer;
-/** Registers a typed `Document` event listener and returns a removal disposer. @category Bindings & Events */
+/** Registers a typed `Document` event listener and returns a removal disposer. @category Events & Observers */
 export function listen<K extends keyof DocumentEventMap>(
   target: Document,
   type: K,
   listener: (event: DocumentEventMap[K]) => void,
   options?: boolean | AddEventListenerOptions,
 ): Disposer;
-/** Registers a typed `HTMLElement` event listener and returns a removal disposer. @category Bindings & Events */
+/** Registers a typed `HTMLElement` event listener and returns a removal disposer. @category Events & Observers */
 export function listen<K extends keyof HTMLElementEventMap>(
   target: HTMLElement,
   type: K,
   listener: (event: HTMLElementEventMap[K]) => void,
   options?: boolean | AddEventListenerOptions,
 ): Disposer;
-/** Registers a typed `SVGElement` event listener and returns a removal disposer. @category Bindings & Events */
+/** Registers a typed `SVGElement` event listener and returns a removal disposer. @category Events & Observers */
 export function listen<K extends keyof SVGElementEventMap>(
   target: SVGElement,
   type: K,
   listener: (event: SVGElementEventMap[K]) => void,
   options?: boolean | AddEventListenerOptions,
 ): Disposer;
-/** Registers an event listener on a generic `EventTarget` and returns a removal disposer. @category Bindings & Events */
+/** Registers an event listener on a generic `EventTarget` and returns a removal disposer. @category Events & Observers */
 export function listen(
   target: EventTarget,
   type: string,

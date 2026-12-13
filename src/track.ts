@@ -40,7 +40,7 @@ function getDeepActiveElement(doc: Document): Element | null {
  * without emitting spurious blur/focus flickers when focus moves between child elements or recovers
  * within the same microtask turn.
  *
- * Returns a `Disposer` composable directly with `ref: (el) => trackFocus(el, ...)` or `h.scope.use(...)`.
+ * Returns a `Disposer` composable directly with `s.use(trackFocus(el, ...))`.
  *
  * @param el - Root element whose subtree focus state is tracked.
  * @param onChange - Invoked whenever subtree focus transitions between `false` and `true`.
@@ -49,19 +49,21 @@ function getDeepActiveElement(doc: Document): Element | null {
  * @example
  * ```ts
  * import { writable } from "@embra/reactivity";
- * import { trackFocus, view } from "@embra/dom";
+ * import { bindClassToggle, el, trackFocus, view } from "@embra/dom";
  *
  * const FieldGroup = () =>
- *   view((h) => {
+ *   view((s) => {
  *     const focused$ = writable(false);
- *     return h("div", {
- *       class: { focused: focused$ },
- *       ref: (el) => trackFocus(el, (f) => focused$.set(f)),
- *     }, [h("input"), h("button", "Clear")]);
+ *     const root = el("div", el("input"), el("button", "Clear"));
+ *     s.useAll([
+ *       bindClassToggle(root, "focused", focused$),
+ *       trackFocus(root, (f) => focused$.set(f)),
+ *     ]);
+ *     return root;
  *   });
  * ```
  *
- * @category Bindings & Events
+ * @category Events & Observers
  */
 export function trackFocus(el: Element, onChange: (focused: boolean) => void): Disposer {
   let focused = containsNode(el, getDeepActiveElement(el.ownerDocument));
@@ -126,18 +128,18 @@ export function trackFocus(el: Element, onChange: (focused: boolean) => void): D
  * @example
  * ```ts
  * import { writable } from "@embra/reactivity";
- * import { trackSize, view } from "@embra/dom";
+ * import { el, trackSize, view } from "@embra/dom";
  *
  * const Panel = () =>
- *   view((h) => {
+ *   view((s) => {
  *     const width$ = writable(0);
- *     return h("div", {
- *       ref: (el) => trackSize(el, (entry) => width$.set(entry.contentRect.width)),
- *     });
+ *     const root = el("div");
+ *     s.use(trackSize(root, (entry) => width$.set(entry.contentRect.width)));
+ *     return root;
  *   });
  * ```
  *
- * @category Bindings & Events
+ * @category Events & Observers
  */
 export function trackSize(el: Element, onResize: ResizeCallback, options?: ResizeObserverOptions): Disposer {
   const box = options?.box ?? "content-box";
@@ -205,7 +207,7 @@ export function trackSize(el: Element, onResize: ResizeCallback, options?: Resiz
 
 /**
  * Tracks pointer drag interactions on `target` starting from `pointerdown`, returning a single
- * element-scoped `Disposer` composable directly with `ref: (el) => trackPointerDrag(el, ...)`.
+ * element-scoped `Disposer` composable directly with `s.use(trackPointerDrag(el, ...))`.
  *
  * On each `pointerdown`, `handlers.onStart` (if provided) runs first; returning `false` ignores
  * the pointer without disturbing any active drag. Otherwise, it captures the pointer via
@@ -221,25 +223,25 @@ export function trackSize(el: Element, onResize: ResizeCallback, options?: Resiz
  *
  * @example
  * ```ts
- * import { trackPointerDrag, view } from "@embra/dom";
+ * import { el, trackPointerDrag, view } from "@embra/dom";
  *
  * const Sash = () =>
- *   view((h) =>
- *     h("div", {
- *       class: "sash",
- *       ref: (el) =>
- *         trackPointerDrag(el, {
- *           onStart: (e) => {
- *             if (e.button !== 0) return false;
- *             e.preventDefault();
- *           },
- *           onMove: (e) => console.log(e.clientX),
- *         }),
- *     }),
- *   );
+ *   view((s) => {
+ *     const root = el("div", { className: "sash" });
+ *     s.use(
+ *       trackPointerDrag(root, {
+ *         onStart: (e) => {
+ *           if (e.button !== 0) return false;
+ *           e.preventDefault();
+ *         },
+ *         onMove: (e) => console.log(e.clientX),
+ *       }),
+ *     );
+ *     return root;
+ *   });
  * ```
  *
- * @category Bindings & Events
+ * @category Events & Observers
  */
 export function trackPointerDrag(target: Element, handlers: PointerDragHandlers): Disposer {
   let stopDrag: Disposer | null = null;
@@ -331,27 +333,28 @@ export function trackPointerDrag(target: Element, handlers: PointerDragHandlers)
  * @example
  * ```ts
  * import { writable } from "@embra/reactivity";
- * import { trackDragOver, view } from "@embra/dom";
+ * import { bindClassToggle, el, trackDragOver, view } from "@embra/dom";
  *
  * const DropZone = () =>
- *   view((h) => {
+ *   view((s) => {
  *     const over$ = writable(false);
- *     return h("div", {
- *       class: { "drag-over": over$ },
- *       ref: (el) =>
- *         trackDragOver(el, {
- *           onEnter: () => over$.set(true),
- *           onLeave: () => over$.set(false),
- *           onDrop: (e) => {
- *             e.preventDefault();
- *             over$.set(false);
- *           },
- *         }),
- *     });
+ *     const root = el("div");
+ *     s.useAll([
+ *       bindClassToggle(root, "drag-over", over$),
+ *       trackDragOver(root, {
+ *         onEnter: () => over$.set(true),
+ *         onLeave: () => over$.set(false),
+ *         onDrop: (e) => {
+ *           e.preventDefault();
+ *           over$.set(false);
+ *         },
+ *       }),
+ *     ]);
+ *     return root;
  *   });
  * ```
  *
- * @category Bindings & Events
+ * @category Events & Observers
  */
 export function trackDragOver(target: EventTarget, handlers: DragOverHandlers): Disposer {
   let depth = 0;

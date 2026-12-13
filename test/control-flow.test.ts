@@ -1,77 +1,94 @@
-import { scope, scopeOne, scopeSet } from "@embra/disposable";
-import { inspect, trackLeaks } from "@embra/disposable/debug";
-import { derived, flush, reactiveList, writable } from "@embra/reactivity";
+import { scope } from "@embra/disposable";
+import { formatTree, trackLeaks } from "@embra/disposable/debug";
+import { derived, flush, reactiveList, reactiveMap, reactiveSet, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
-import { createH, each, type H, isView, match, mount, svg, type View, view, when } from "../src";
+import { bindText, each, el, isView, match, mount, type View, type ViewScope, view, when } from "../src";
 import { setDevMode } from "./setup";
 
 describe("when", () => {
-  it("keeps DOM stable across present updates and treats 0 and empty string as present", () => {
+  it("keeps DOM stable across present updates, treats 0 and empty string as present, and exposes formatTree", () => {
     const report = trackLeaks(() => {
-      const s = scope();
-      const h = createH(s);
       const val$ = writable<number | string | null | undefined | false>(0);
       let renderCount = 0;
 
-      const root = h("div", [
-        when(val$, (h, v$) => {
-          renderCount++;
-          return h("span", [derived(v$, (v) => `v=${String(v)}`)]);
-        }),
-      ]);
+      const rootScope = scope({ name: "Root" });
+      const app = rootScope.use(
+        view(
+          (s) =>
+            el(
+              "div",
+              s.view(
+                when(val$, (bs, v$) => {
+                  renderCount++;
+                  const span = el("span");
+                  bs.use(
+                    bindText(
+                      span,
+                      derived(v$, (v) => `v=${String(v)}`),
+                    ),
+                  );
+                  return span;
+                }),
+              ),
+            ),
+          { name: "WhenHost" },
+        ),
+      );
 
       expect(renderCount).toBe(1);
-      expect(root.textContent).toBe("v=0");
-      const spanEl = root.querySelector("span");
+      expect(app.el.textContent).toBe("v=0");
+      const spanEl = app.el.querySelector("span");
       expect(spanEl).not.toBe(null);
+
+      const tree = formatTree(rootScope);
+      expect(tree).toContain("WhenHost");
+      expect(tree).toContain("when");
+      expect(tree).toContain("branch");
 
       // Empty string is present -> updates in place without rebuilding DOM
       val$.set("");
       flush();
       expect(renderCount).toBe(1);
-      expect(root.querySelector("span")).toBe(spanEl);
-      expect(root.textContent).toBe("v=");
+      expect(app.el.querySelector("span")).toBe(spanEl);
+      expect(app.el.textContent).toBe("v=");
 
       // Absent -> disposes branch and removes DOM
       val$.set(false);
       flush();
-      expect(root.querySelector("span")).toBe(null);
+      expect(app.el.querySelector("span")).toBe(null);
 
       // Present again -> remounts cleanly
       val$.set(42);
       flush();
       expect(renderCount).toBe(2);
-      expect(root.textContent).toBe("v=42");
+      expect(app.el.textContent).toBe("v=42");
 
-      s.dispose();
-      expect(root.childNodes.length).toBe(0);
+      rootScope.dispose();
+      expect(app.el.childNodes.length).toBe(0);
     });
 
     expect(report.leaks).toEqual([]);
   });
 
-  it("supports fallback without redundant remounts, standalone mount(), and View / Fragment / null results", () => {
+  it("supports fallback, View / Fragment / null results, nested control flow (direct & s.view), and teardown-before-setup", () => {
     const report = trackLeaks(() => {
-      const s = scope();
-      const h = createH(s);
       const user$ = writable<{ name: string } | null | undefined>(null);
+      const events: string[] = [];
       let fallbackMounts = 0;
-      let fallbackCleanups = 0;
-      let viewDisposes = 0;
 
       function UserBadge(u$: ReturnType<typeof writable<{ name: string }>>): View<DocumentFragment> {
-        return view((vh) => {
-          vh.scope.use(() => {
-            viewDisposes++;
-          });
-          const frag = document.createDocumentFragment();
-          frag.append(
-            vh(
-              "b",
+        return view((s) => {
+          events.push("mount:user");
+          s.use(() => events.push("dispose:user"));
+          const b = el("b");
+          s.use(
+            bindText(
+              b,
               derived(u$, (u) => u.name),
             ),
-            document.createTextNode("!"),
           );
+          const frag = document.createDocumentFragment();
+          frag.append(b, document.createTextNode("!"));
           return frag;
         });
       }
@@ -79,68 +96,142 @@ describe("when", () => {
       const region = when(
         user$,
         (_, u$) => UserBadge(u$ as ReturnType<typeof writable<{ name: string }>>),
-        (h) => {
+        (s) => {
           fallbackMounts++;
-          h.scope.use(() => {
-            fallbackCleanups++;
-          });
-          return h("p", "empty");
+          events.push("mount:fallback");
+          s.use(() => events.push("dispose:fallback"));
+          return el("p", "empty");
         },
       );
       expect(isView(region)).toBe(true);
 
-      const root = h("div", [region]);
-
+      const app = view((s) => el("div", s.view(region)));
       expect(fallbackMounts).toBe(1);
-      expect(root.textContent).toBe("empty");
+      expect(app.el.textContent).toBe("empty");
 
       // Staying absent (null -> undefined) does not remount fallback
       user$.set(undefined);
       flush();
       expect(fallbackMounts).toBe(1);
-      expect(fallbackCleanups).toBe(0);
 
-      // Absent -> present disposes fallback and mounts View<DocumentFragment>
+      // Absent -> present: teardown-before-setup (fallback disposed BEFORE user mounts)
       user$.set({ name: "Ada" });
       flush();
-      expect(fallbackCleanups).toBe(1);
-      expect(root.textContent).toBe("Ada!");
+      expect(events).toEqual(["mount:fallback", "dispose:fallback", "mount:user"]);
+      expect(app.el.textContent).toBe("Ada!");
 
-      // Present -> absent disposes View and remounts fallback
+      // Present -> absent: teardown-before-setup
       user$.set(null);
       flush();
-      expect(viewDisposes).toBe(1);
-      expect(fallbackMounts).toBe(2);
-      expect(root.textContent).toBe("empty");
+      expect(events).toEqual(["mount:fallback", "dispose:fallback", "mount:user", "dispose:user", "mount:fallback"]);
+      expect(app.el.textContent).toBe("empty");
 
-      // Null/false branch result is a safe no-op
-      const empty$ = writable(true);
-      const emptyBox = h(
-        "div",
-        when(empty$, () => null),
+      // Null / empty DocumentFragment branch results
+      const empty$ = writable<boolean>(true);
+      const emptyApp = view((s) =>
+        el(
+          "div",
+          s.view(
+            when(
+              empty$,
+              () => null,
+              () => document.createDocumentFragment(),
+            ),
+          ),
+        ),
       );
-      expect(emptyBox.textContent).toBe("");
+      expect(emptyApp.el.textContent).toBe("");
+      empty$.set(false);
+      flush();
+      expect(emptyApp.el.textContent).toBe("");
+      emptyApp.dispose();
 
-      // Standalone mount() of a when() View cleans up everything with a single unmount()
+      // Nested control flow: returning View directly AND via s.view() without memory pinning
       const outer$ = writable(true);
       const inner$ = writable(true);
-      const host = document.createElement("div");
-      const unmount = mount(
+      const host = el("div");
+      const unmount1 = mount(
         host,
-        when(outer$, () => when(inner$, (h) => h("span", "nested"))),
+        when(outer$, () => when(inner$, () => el("span", "nested-direct"))),
       );
-      expect(host.textContent).toBe("nested");
+      expect(host.textContent).toBe("nested-direct");
       inner$.set(false);
       flush();
       expect(host.textContent).toBe("");
       inner$.set(true);
       flush();
-      expect(host.textContent).toBe("nested");
-      unmount();
+      expect(host.textContent).toBe("nested-direct");
+      unmount1();
       expect(host.childNodes.length).toBe(0);
 
-      s.dispose();
-      expect(fallbackCleanups).toBe(2);
+      const unmount2 = mount(
+        host,
+        when(outer$, (s) => s.view(when(inner$, () => el("span", "nested-sview")))),
+      );
+      expect(host.textContent).toBe("nested-sview");
+      unmount2();
+      expect(host.childNodes.length).toBe(0);
+
+      app.dispose();
+    });
+
+    expect(report.leaks).toEqual([]);
+  });
+
+  it("recovers cleanly when a branch throws during initial mount or switch without leaking scopes", () => {
+    const report = trackLeaks(() => {
+      // 1. Initial mount throws -> cleans up partial branch & owner scope
+      const initCleaned = vi.fn();
+      expect(() =>
+        when(writable(true), (s) => {
+          s.use(initCleaned);
+          throw new Error("init boom");
+        }),
+      ).toThrow("init boom");
+      expect(initCleaned).toHaveBeenCalledTimes(1);
+
+      // 2. Branch switch throws -> old branch disposed, partial new branch disposed, activeKey reset so retry works
+      const flag$ = writable(false);
+      let shouldThrow = true;
+      const oldCleaned = vi.fn();
+      const partialCleaned = vi.fn();
+      const host = el("div");
+
+      const unmount = mount(
+        host,
+        when(
+          flag$,
+          (s) => {
+            s.use(partialCleaned);
+            if (shouldThrow) {
+              throw new Error("switch boom");
+            }
+            return el("span", "recovered");
+          },
+          (s) => {
+            s.use(oldCleaned);
+            return el("span", "fallback");
+          },
+        ),
+      );
+
+      expect(host.textContent).toBe("fallback");
+      flag$.set(true);
+      expect(() => flush()).toThrow("switch boom");
+      expect(oldCleaned).toHaveBeenCalledTimes(1);
+      expect(partialCleaned).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toBe("");
+
+      // Flip back and retry true after error clears -> renders cleanly (activeKey was not stuck on true)
+      shouldThrow = false;
+      flag$.set(false);
+      flush();
+      expect(host.textContent).toBe("fallback");
+      flag$.set(true);
+      flush();
+      expect(host.textContent).toBe("recovered");
+
+      unmount();
     });
 
     expect(report.leaks).toEqual([]);
@@ -150,128 +241,144 @@ describe("when", () => {
 describe("match", () => {
   type AsyncState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; count: number };
 
-  it("matches primitive values directly with 2 arguments", () => {
+  it("matches primitive keys (including nullable sources and Object.prototype keys) with 2 arguments", () => {
     const report = trackLeaks(() => {
-      const s = scope();
-      const h = createH(s);
-      const tab$ = writable<"files" | "search" | "other">("files");
+      const tab$ = writable<"files" | "search" | "other" | null | undefined>("files");
       const disposed: string[] = [];
 
-      const root = h("div", [
-        match(tab$, {
-          files: (h) => {
-            h.scope.use(() => disposed.push("files"));
-            return h("p", "Files pane");
-          },
-          search: (h) => {
-            h.scope.use(() => disposed.push("search"));
-            return h("p", "Search pane");
-          },
-        }),
-      ]);
+      const rootScope = scope({ name: "Root" });
+      const app = rootScope.use(
+        view(
+          (s) =>
+            el(
+              "div",
+              s.view(
+                match(tab$, {
+                  files: (bs) => {
+                    bs.use(() => disposed.push("files"));
+                    return el("p", "Files pane");
+                  },
+                  search: (bs) => {
+                    bs.use(() => disposed.push("search"));
+                    return el("p", "Search pane");
+                  },
+                }),
+              ),
+            ),
+          { name: "MatchHost" },
+        ),
+      );
 
-      expect(root.textContent).toBe("Files pane");
+      expect(app.el.textContent).toBe("Files pane");
+      expect(formatTree(rootScope)).toContain("match");
 
       tab$.set("search");
       flush();
       expect(disposed).toEqual(["files"]);
-      expect(root.textContent).toBe("Search pane");
+      expect(app.el.textContent).toBe("Search pane");
 
-      // Unhandled value (including Object.prototype keys) unmounts active branch cleanly
-      tab$.set("other");
+      // Nullable source clears active branch
+      tab$.set(null);
       flush();
       expect(disposed).toEqual(["files", "search"]);
-      expect(root.textContent).toBe("");
+      expect(app.el.textContent).toBe("");
+
+      // Repeated null is a no-op
+      tab$.set(null);
+      flush();
+      expect(app.el.textContent).toBe("");
+
+      tab$.set(undefined);
+      flush();
+      expect(app.el.textContent).toBe("");
+
+      // Unhandled and Object.prototype keys clear cleanly
+      tab$.set("other");
+      flush();
+      expect(app.el.textContent).toBe("");
 
       tab$.set("toString" as "other");
       flush();
-      expect(root.textContent).toBe("");
+      expect(app.el.textContent).toBe("");
 
-      s.dispose();
+      rootScope.dispose();
     });
 
     expect(report.leaks).toEqual([]);
   });
 
-  it("switches branches by discriminant property and updates same-key branch in place", () => {
+  it("switches branches by discriminant property on nullable tagged unions and updates same-key branch in place", () => {
     const report = trackLeaks(() => {
-      const s = scope();
-      const h = createH(s);
-      const state$ = writable<AsyncState>({ status: "loading" });
+      const state$ = writable<AsyncState | null | undefined>({ status: "loading" });
       let readyMounts = 0;
 
-      const root = h("div", [
-        match(state$, "status", {
-          loading: (h) => h("span", "loading"),
-          error: (h, err$) => h("span", [derived(err$, (e) => `err:${e.message}`)]),
-          ready: (h, r$) => {
-            readyMounts++;
-            return h("span", [derived(r$, (r) => `count:${r.count}`)]);
-          },
-        }),
-      ]);
+      const app = view((s) =>
+        el(
+          "div",
+          s.view(
+            match(state$, "status", {
+              loading: () => el("span", "loading"),
+              error: (bs, err$) => {
+                const span = el("span");
+                bs.use(
+                  bindText(
+                    span,
+                    derived(err$, (e) => `err:${e.message}`),
+                  ),
+                );
+                return span;
+              },
+              ready: (bs, r$) => {
+                readyMounts++;
+                const span = el("span");
+                bs.use(
+                  bindText(
+                    span,
+                    derived(r$, (r) => `count:${r.count}`),
+                  ),
+                );
+                return span;
+              },
+            }),
+          ),
+        ),
+      );
 
-      expect(root.textContent).toBe("loading");
+      expect(app.el.textContent).toBe("loading");
 
       state$.set({ status: "ready", count: 1 });
       flush();
       expect(readyMounts).toBe(1);
-      const readySpan = root.querySelector("span");
+      const readySpan = app.el.querySelector("span");
       expect(readySpan).not.toBe(null);
-      expect(root.textContent).toBe("count:1");
+      expect(app.el.textContent).toBe("count:1");
 
-      // Same key update keeps DOM intact
+      // Same-key update keeps DOM node intact
       state$.set({ status: "ready", count: 2 });
       flush();
       expect(readyMounts).toBe(1);
-      expect(root.querySelector("span")).toBe(readySpan);
-      expect(root.textContent).toBe("count:2");
+      expect(app.el.querySelector("span")).toBe(readySpan);
+      expect(app.el.textContent).toBe("count:2");
+
+      // Nullable transition clears branch
+      state$.set(null);
+      flush();
+      expect(app.el.textContent).toBe("");
 
       state$.set({ status: "error", message: "boom" });
       flush();
-      expect(root.textContent).toBe("err:boom");
+      expect(app.el.textContent).toBe("err:boom");
 
-      s.dispose();
+      app.dispose();
     });
 
     expect(report.leaks).toEqual([]);
   });
-
-  it("supports keyFn selector and partial cases with unhandled keys", () => {
-    const s = scope();
-    const h = createH(s);
-    const num$ = writable(0);
-
-    const root = h("div", [
-      match(num$, (n) => (n > 0 ? "pos" : "other"), {
-        pos: (h, v$) => h("span", [derived(v$, (v) => `+${v}`)]),
-      }),
-    ]);
-
-    expect(root.textContent).toBe("");
-
-    // Staying on unhandled key is a no-op
-    num$.set(-1);
-    flush();
-    expect(root.textContent).toBe("");
-
-    num$.set(5);
-    flush();
-    expect(root.textContent).toBe("+5");
-
-    num$.set(0);
-    flush();
-    expect(root.textContent).toBe("");
-
-    s.dispose();
-  });
 });
 
 describe("each", () => {
-  it("reconciles keyed Readable arrays incrementally without moving untouched DOM nodes", () => {
+  it("reconciles keyed arrays without moving untouched nodes and exposes formatTree", () => {
     const report = trackLeaks(() => {
-      const s = scope();
-      const h = createH(s);
       const items$ = writable([
         { id: "a", label: "A" },
         { id: "b", label: "B" },
@@ -279,27 +386,50 @@ describe("each", () => {
       ]);
       const disposedKeys: string[] = [];
 
-      const container = h("ul", [
-        each(
-          items$,
-          (item) => item.id,
-          (h, item$, index$) => {
-            const id = item$.peek().id;
-            h.scope.use(() => disposedKeys.push(id));
-            return h("li", { attrs: { "data-id": id } }, [derived([item$, index$], (it, idx) => `${idx}:${it.label}`)]);
-          },
+      const rootScope = scope({ name: "Root" });
+      const app = rootScope.use(
+        view(
+          (s) =>
+            el(
+              "ul",
+              s.view(
+                each(
+                  items$,
+                  (item) => item.id,
+                  (rs, item$, index$) => {
+                    const id = item$.peek().id;
+                    rs.use(() => disposedKeys.push(id));
+                    const li = el("li", { attrs: { "data-id": id } });
+                    rs.use(
+                      bindText(
+                        li,
+                        derived([item$, index$], (it, idx) => `${idx}:${it.label}`),
+                      ),
+                    );
+                    return li;
+                  },
+                ),
+              ),
+            ),
+          { name: "EachHost" },
         ),
-      ]);
+      );
 
+      const container = app.el;
       const liA = container.querySelector('[data-id="a"]');
       const liB = container.querySelector('[data-id="b"]');
       const liC = container.querySelector('[data-id="c"]');
       expect(Array.from(container.children).map((c) => c.textContent)).toEqual(["0:A", "1:B", "2:C"]);
 
+      const tree = formatTree(rootScope);
+      expect(tree).toContain("EachHost");
+      expect(tree).toContain("each");
+      expect(tree).toContain("row");
+
       const beforeSpy = vi.spyOn(Comment.prototype, "before");
       const elemBeforeSpy = vi.spyOn(Element.prototype, "before");
 
-      // Same order, item content update -> zero DOM moves, exact same DOM nodes
+      // Same order, content update -> zero DOM moves
       items$.set([
         { id: "a", label: "A" },
         { id: "b", label: "B2" },
@@ -311,7 +441,7 @@ describe("each", () => {
       expect(container.querySelector('[data-id="b"]')).toBe(liB);
       expect(Array.from(container.children).map((c) => c.textContent)).toEqual(["0:A", "1:B2", "2:C"]);
 
-      // Append -> only 1 DOM insert for new node D
+      // Append -> only 1 DOM insert for D
       items$.set([
         { id: "a", label: "A" },
         { id: "b", label: "B2" },
@@ -352,7 +482,7 @@ describe("each", () => {
 
       beforeSpy.mockRestore();
       elemBeforeSpy.mockRestore();
-      s.dispose();
+      rootScope.dispose();
       expect(container.childNodes.length).toBe(0);
       expect(disposedKeys).toEqual(["b", "a", "c", "d"]);
     });
@@ -360,247 +490,372 @@ describe("each", () => {
     expect(report.leaks).toEqual([]);
   });
 
-  it("works standalone with mount(), ReactiveList, DocumentFragment multi-node items, and empty item results", () => {
+  it("consumes ReactiveList.$, ReactiveSet.$, ReactiveMap.$, multi-node Fragments, and null items", () => {
     const report = trackLeaks(() => {
+      // 1. ReactiveList.$ + DocumentFragment + null item
       const list = reactiveList([{ id: 1, v: "one" }]);
-      const container = document.createElement("div");
-
-      // Single mount() handle owns and disposes the entire each() View without a wrapper scope
-      const unmount = mount(
-        container,
+      const host = el("div");
+      const unmountList = mount(
+        host,
         each(
-          list,
+          list.$,
           (it) => it.id,
-          (h, item$) => {
+          (s, item$) => {
             if (item$.peek().id === 0) {
               return null;
             }
-            const frag = document.createDocumentFragment();
-            frag.append(
-              h(
-                "span",
+            const span = el("span");
+            s.use(
+              bindText(
+                span,
                 derived(item$, (it) => it.v),
               ),
-              document.createTextNode(";"),
             );
+            const frag = document.createDocumentFragment();
+            frag.append(span, document.createTextNode(";"));
             return frag;
           },
         ),
       );
-
-      expect(container.textContent).toBe("one;");
-
+      expect(host.textContent).toBe("one;");
       list.push({ id: 0, v: "skip" }, { id: 2, v: "two" });
       flush();
-      expect(container.textContent).toBe("one;two;");
-
+      expect(host.textContent).toBe("one;two;");
       list.splice(0, 1);
       flush();
-      expect(container.textContent).toBe("two;");
-
-      unmount();
-      expect(container.childNodes.length).toBe(0);
+      expect(host.textContent).toBe("two;");
+      unmountList();
+      expect(host.childNodes.length).toBe(0);
       list.dispose();
+
+      // 2. ReactiveSet.$
+      const set = reactiveSet(["x", "y"]);
+      const unmountSet = mount(
+        host,
+        each(
+          set.$,
+          (v) => v,
+          (_, item$) => el("span", item$.peek()),
+        ),
+      );
+      expect(host.textContent).toBe("xy");
+      set.add("z");
+      set.delete("x");
+      flush();
+      expect(host.textContent).toBe("yz");
+      unmountSet();
+      set.dispose();
+
+      // 3. ReactiveMap.$
+      const map = reactiveMap<string, number>([
+        ["a", 1],
+        ["b", 2],
+      ]);
+      const unmountMap = mount(
+        host,
+        each(
+          map.$,
+          ([k]) => k,
+          (s, entry$) => {
+            const span = el("span");
+            s.use(
+              bindText(
+                span,
+                derived(entry$, ([k, v]) => `${k}=${v};`),
+              ),
+            );
+            return span;
+          },
+        ),
+      );
+      expect(host.textContent).toBe("a=1;b=2;");
+      map.set("a", 10);
+      flush();
+      expect(host.textContent).toBe("a=10;b=2;");
+      unmountMap();
+      map.dispose();
     });
 
     expect(report.leaks).toEqual([]);
   });
 
-  it("throws on duplicate key in dev mode and skips check in prod mode", () => {
+  it("uses spec-compliant moveBefore on connected same-parent reorders, avoids HierarchyRequestError on new inserts, and resists form clobbering", () => {
     const report = trackLeaks(() => {
-      const items$ = writable([{ id: "x" }, { id: "x" }]);
+      const moveCalls: Node[] = [];
+      // Spec-compliant moveBefore stub: throws HierarchyRequestError if disconnected or different parent
+      const stubMoveBefore = function (this: Element, node: Node, child: Node | null) {
+        if (!this.isConnected || node.parentNode !== this) {
+          throw new DOMException("Node must already be a child of connected parent", "HierarchyRequestError");
+        }
+        moveCalls.push(node);
+        this.insertBefore(node, child);
+      };
 
+      const ul = el("ul");
+      (ul as any).moveBefore = stubMoveBefore;
+      document.body.append(ul);
+
+      const items$ = writable(["a", "b", "c"]);
+      const unmount = mount(
+        ul,
+        each(
+          items$,
+          (k) => k,
+          (_, item$) => el("li", item$.peek()),
+        ),
+      );
+
+      expect(Array.from(ul.children).map((c) => c.textContent)).toEqual(["a", "b", "c"]);
+      // Initial mount inside fragment did not call moveBefore on unconnected nodes
+      expect(moveCalls).toHaveLength(0);
+
+      // Mixed reorder + new insert on connected parent -> moveBefore for existing moved node, cursor.before for brand-new "d"
+      items$.set(["c", "d", "a", "b"]);
+      flush();
+      expect(Array.from(ul.children).map((c) => c.textContent)).toEqual(["c", "d", "a", "b"]);
+      expect(moveCalls.length).toBeGreaterThan(0);
+
+      unmount();
+      ul.remove();
+
+      // Detached parent with moveBefore skips moveBefore safely
+      const detachedUl = el("ul");
+      const detachedSpy = vi.fn(stubMoveBefore);
+      (detachedUl as any).moveBefore = detachedSpy;
+      const dItems$ = writable(["1", "2"]);
+      const unmountDetached = mount(
+        detachedUl,
+        each(
+          dItems$,
+          (k) => k,
+          (_, item$) => el("li", item$.peek()),
+        ),
+      );
+      dItems$.set(["2", "1"]);
+      flush();
+      expect(detachedSpy).not.toHaveBeenCalled();
+      expect(Array.from(detachedUl.children).map((c) => c.textContent)).toEqual(["2", "1"]);
+      unmountDetached();
+
+      // <form><input name="moveBefore"> DOM Clobbering -> typeof form.moveBefore !== "function" -> safe fallback
+      const form = el("form", el("input", { name: "moveBefore" }));
+      document.body.append(form);
+      expect(typeof (form as any).moveBefore).not.toBe("function");
+      const fItems$ = writable(["x", "y"]);
+      const unmountForm = mount(
+        form,
+        each(
+          fItems$,
+          (k) => k,
+          (_, item$) => el("span", item$.peek()),
+        ),
+      );
+      fItems$.set(["y", "x"]);
+      flush();
+      expect(Array.from(form.querySelectorAll("span")).map((s) => s.textContent)).toEqual(["y", "x"]);
+      unmountForm();
+      form.remove();
+    });
+
+    expect(report.leaks).toEqual([]);
+  });
+
+  it("disposes partial row scopes when row render throws on initial mount or update", () => {
+    const report = trackLeaks(() => {
+      const cleaned: string[] = [];
+      const items$ = writable(["ok", "bad"]);
+
+      // Initial mount throw on 2nd row cleans up both row 2 and row 1
       expect(() =>
         each(
           items$,
+          (k) => k,
+          (s, item$) => {
+            const k = item$.peek();
+            s.use(() => cleaned.push(k));
+            if (k === "bad") {
+              throw new Error("row boom");
+            }
+            return el("li", k);
+          },
+        ),
+      ).toThrow("row boom");
+      expect(cleaned).toEqual(["bad", "ok"]);
+
+      // Update throw on newly added row disposes only the failing row's partial scope
+      const live$ = writable(["a"]);
+      const liveCleaned: string[] = [];
+      const host = el("ul");
+      const unmount = mount(
+        host,
+        each(
+          live$,
+          (k) => k,
+          (s, item$) => {
+            const k = item$.peek();
+            s.use(() => liveCleaned.push(k));
+            if (k === "fail") {
+              throw new Error("update row boom");
+            }
+            return el("li", k);
+          },
+        ),
+      );
+      live$.set(["a", "fail"]);
+      expect(() => flush()).toThrow("update row boom");
+      expect(liveCleaned).toEqual(["fail"]);
+      unmount();
+      expect(liveCleaned).toEqual(["fail", "a"]);
+    });
+
+    expect(report.leaks).toEqual([]);
+  });
+
+  it("enforces dev guards across when/match/each and disables them cleanly in prod mode", () => {
+    const report = trackLeaks(() => {
+      // 1. Duplicate key in each
+      expect(() =>
+        each(
+          writable([{ id: "x" }, { id: "x" }]),
           (i) => i.id,
-          (h) => h("li", "row"),
+          () => el("li", "row"),
         ),
       ).toThrow("Duplicate key in each: x");
 
-      setDevMode(false);
-      const dup$ = writable([{ id: "x" }, { id: "x" }]);
-      const listView = each(
-        dup$,
-        (i) => i.id,
-        (h) => h("li", "row"),
-      );
-      listView.dispose();
-    });
-
-    expect(report.leaks).toEqual([]);
-  });
-});
-
-describe("dev outer-scope leak guard", () => {
-  it("throws in dev mode when outer h registers bindings inside view/when/match/each callbacks, and skips check in prod", () => {
-    const report = trackLeaks(() => {
-      const s = scope();
-      const h = createH(s);
-      const text$ = writable("hi");
-      const show$ = writable(true);
-      const items$ = writable([{ id: "1" }]);
-
-      // Pure static outer h does not register on outer scope -> allowed
-      const staticView = when(show$, () => h("span", "static"));
-      staticView.dispose();
-
-      // Reactive binding via outer h throws immediately in dev mode (without leaking branchSlot)
-      expect(() => when(show$, () => h("span", text$))).toThrow(
-        "Outer `h` cannot register reactive bindings or child views inside a `view`/`when`/`match`/`each` callback",
-      );
-
-      // Reactive binding via outer h inside nested view() throws immediately (and disposes inner scope cleanly)
-      expect(() => view(() => h("span", text$))).toThrow("Outer `h` cannot register");
-
-      // Reactive text child via outer h throws immediately
-      expect(() => when(show$, () => h("span", [text$]))).toThrow("Outer `h` cannot register");
-
-      // Adopting a child View onto outer h inside a callback throws immediately
-      const childView: View = { el: document.createElement("span"), dispose: () => {} };
-      expect(() => when(show$, () => h("div", [childView]))).toThrow("Outer `h` cannot register");
-
-      // Outer h reactive class (both composite and direct Readable) throws immediately
-      expect(() => when(show$, () => h("span", { class: ["a", { b: show$ }] }))).toThrow("Outer `h` cannot register");
-      expect(() => when(show$, () => h("span", { class: text$ }))).toThrow("Outer `h` cannot register");
-
-      // Outer h ref returning a cleanup inside callback throws immediately
-      expect(() => when(show$, () => h("span", { ref: () => () => {} }))).toThrow("Outer `h` cannot register");
-
-      // Asynchronous branch activation still catches outer h
-      const asyncShow$ = writable(false);
-      const asyncView = when(asyncShow$, () => h("span", text$));
-      asyncShow$.set(true);
-      expect(() => flush()).toThrow("Outer `h` cannot register");
-      asyncView.dispose();
-
-      // Throwing inside each render cleans up row scopes and entries without leaking
+      // 2. Passing ReactiveList directly instead of list.$
+      const list = reactiveList([1]);
       expect(() =>
         each(
-          items$,
-          (i) => i.id,
-          () => h("li", text$),
+          list as any,
+          (i: number) => i,
+          () => el("li"),
         ),
-      ).toThrow("Outer `h` cannot register");
+      ).toThrow(/pass `collection\.\$`/);
+      list.dispose();
 
-      s.dispose();
-    });
-
-    expect(report.leaks).toEqual([]);
-
-    // Production mode disables the dev guard completely across when / match / each
-    setDevMode(false);
-    const s2 = scope();
-    const h2 = createH(s2);
-    const text$ = writable("hi");
-    const show$ = writable(true);
-    const absent$ = writable<boolean>(false);
-    const tab$ = writable<"a" | "b">("a");
-    const keyed$ = writable<{ k: "a"; v: number } | { k: "b"; v: number }>({ k: "a", v: 1 });
-    const prodLeak = when(show$, () => h2("span", { class: { on: show$ } }, text$));
-    prodLeak.dispose();
-    expect(
-      h2("div", [
-        when(
-          absent$,
-          (h) => h("span", "on"),
-          (h) => h("span", "fb"),
-        ),
-        match(tab$, { a: (h) => h("span", "A") }),
-        match(keyed$, "k", { a: (h, v$) => h("span", [v$.peek().v]) }),
-      ]).textContent,
-    ).toBe("fbA1");
-    s2.dispose();
-  });
-
-  it("seals h and h.scope after view/when/match/each setup returns in dev mode, while allowing child scopes, reads, createH, and prod mode", () => {
-    const report = trackLeaks(() => {
-      let staleH!: H;
-      let dynamicCleanupCalls = 0;
-      const onClickSlot = vi.fn();
-
-      const v = view(
-        (h) => {
-          staleH = h;
-          const slot = h.scope.use(scopeOne());
-          const pool = h.scope.use(scopeSet());
-          return h("button", {
-            on: {
-              click: () => {
-                // Child scopes created during setup remain mutable
-                slot.use(() => {
-                  dynamicCleanupCalls++;
-                });
-                pool.use(() => {
-                  dynamicCleanupCalls++;
-                });
-                onClickSlot(h.scope.signal.aborted, h.scope.disposed, h.scope.size, inspect(h.scope).name);
-              },
-            },
-          });
-        },
-        { name: "SealedComp" },
-      );
-
-      // Legitimate post-setup child scope usage and metadata reads succeed
-      v.el.click();
-      expect(onClickSlot).toHaveBeenCalledWith(false, false, 3, "SealedComp");
-
-      // Post-setup mutations via stale h / svg / h.scope throw immediately in dev mode
-      expect(() => staleH("span", "late")).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-      expect(() => svg(staleH, "circle", { r: 4 })).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-      expect(() => staleH.scope.use(() => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-      expect(() => staleH.scope.useAll([() => {}])).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-      expect(() => staleH.scope.adopt({}, () => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-
-      v.dispose();
-      expect(dynamicCleanupCalls).toBe(2);
-
-      // Branch scopes in when / each are sealed after setup too
-      let whenH!: H;
+      // 3. Row returning top-level dynamic control-flow View or s.view(when(...))
       const show$ = writable(true);
-      const wv = when(show$, (h) => {
-        whenH = h;
-        return h("span", "ok");
+      expect(() =>
+        each(
+          writable(["a"]),
+          (k) => k,
+          () => when(show$, () => el("span", "bad")),
+        ),
+      ).toThrow(/each\(\) row renderer cannot return a control-flow View/);
+
+      expect(() =>
+        each(
+          writable(["a"]),
+          (k) => k,
+          (s) => s.view(when(show$, () => el("span", "bad"))),
+        ),
+      ).toThrow(/each\(\) row renderer cannot return a control-flow View/);
+
+      // 4. Branch returning raw control-flow DocumentFragment without View or s.view()
+      let strayWhen!: View<DocumentFragment>;
+      expect(() =>
+        when(show$, () => {
+          strayWhen = when(show$, () => el("span", "raw"));
+          return strayWhen.el;
+        }),
+      ).toThrow(/raw control-flow DocumentFragment/);
+      strayWhen.dispose();
+
+      // 5. Branch returning manually mixed DocumentFragment containing control-flow anchor
+      expect(() =>
+        when(show$, (s) => {
+          const frag = document.createDocumentFragment();
+          frag.append(el("h1", "title"), s.view(when(show$, () => el("span", "inner"))));
+          return frag;
+        }),
+      ).toThrow(/DocumentFragment containing a control-flow anchor mixed/);
+
+      // 6. Outer ViewScope leak inside when / each
+      expect(() =>
+        view((outer) =>
+          el(
+            "div",
+            outer.view(
+              when(show$, () => {
+                outer.use(() => {});
+                return el("span");
+              }),
+            ),
+          ),
+        ),
+      ).toThrow(/Outer `ViewScope` cannot register/);
+
+      expect(() =>
+        view((outer) =>
+          el(
+            "ul",
+            outer.view(
+              each(
+                writable(["1"]),
+                (k) => k,
+                () => {
+                  outer.use(() => {});
+                  return el("li");
+                },
+              ),
+            ),
+          ),
+        ),
+      ).toThrow(/Outer `ViewScope` cannot register/);
+
+      // 7. Sealed ViewScope after when / each branch setup returns
+      let whenS!: ViewScope;
+      const wv = when(show$, (s) => {
+        whenS = s;
+        return el("span", "ok");
       });
-      expect(() => whenH("span")).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-      expect(() => whenH.scope.use(() => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => whenS.use(() => {})).toThrow(/Cannot register resources on `s` after/);
       wv.dispose();
 
-      let rowH!: H;
-      const items$ = writable([{ id: "1" }]);
+      let rowS!: ViewScope;
       const ev = each(
-        items$,
-        (it) => it.id,
-        (h) => {
-          rowH = h;
-          return h("li", "row");
+        writable(["1"]),
+        (k) => k,
+        (s) => {
+          rowS = s;
+          return el("li", "row");
         },
       );
-      expect(() => rowH("li")).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
-      expect(() => rowH.scope.use(() => {})).toThrow(/Cannot use `h` or register resources on `h\.scope`/);
+      expect(() => rowS.use(() => {})).toThrow(/Cannot register resources on `s` after/);
       ev.dispose();
-
-      // Imperative createH(scope) is never sealed
-      const impScope = scope();
-      const impH = createH(impScope);
-      expect(impH("div").tagName).toBe("DIV");
-      impScope.use(() => {});
-      impScope.dispose();
     });
 
     expect(report.leaks).toEqual([]);
 
-    // Production mode disables post-setup sealing completely
+    // Production mode disables all dev guards across when / match / each
     setDevMode(false);
-    let prodH!: H;
-    const prodView = view((h) => {
-      prodH = h;
-      return h("div");
-    });
-    expect(prodH("span").tagName).toBe("SPAN");
-    expect(svg(prodH, "circle").tagName).toBe("circle");
-    prodH.scope.use(() => {});
-    prodView.dispose();
+    const absent$ = writable<boolean>(false);
+    const nested$ = writable<boolean>(true);
+    const tab$ = writable<"a" | "b">("a");
+    const keyed$ = writable<{ k: "a"; v: number } | { k: "b"; v: number } | null>({ k: "a", v: 1 });
+    const dup$ = writable([{ id: "x" }, { id: "x" }]);
+    const prodApp = view((s) =>
+      el(
+        "div",
+        s.view(
+          when(
+            absent$,
+            () => el("span", "on"),
+            () => when(nested$, () => el("span", "fb")),
+          ),
+        ),
+        s.view(match(tab$, { a: () => el("span", "A") })),
+        s.view(match(keyed$, "k", { a: (_, v$) => el("span", String(v$.peek().v)) })),
+        s.view(
+          each(
+            dup$,
+            (i) => i.id,
+            () => el("span", "r"),
+          ),
+        ),
+      ),
+    );
+    expect(prodApp.el.textContent).toBe("fbA1r");
+    prodApp.dispose();
   });
 });

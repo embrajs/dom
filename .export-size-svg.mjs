@@ -26,30 +26,24 @@ export default defineConfig({
   },
   exports: [
     {
-      title: "{ view, mount, createH } (core)",
-      code: "export { view, mount, createH } from './src'",
+      title: "{ el, svg } (elements)",
+      code: "export { el, svg } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {
-      title: "{ when, match, each } (control)",
-      code: "export { when, match, each } from './src'",
-      externals: ["@embra/disposable", "@embra/reactivity", "./utils"],
-      externalSymbols: ["createH"],
+      title: "{ bindText, bindProp, bindAttr, ... } (bindings)",
+      code: "export { bindText, bindProp, bindAttr, bindStyle, bindClass, bindClassToggle, bindValue, bindChecked } from './src'",
+      externals: ["@embra/disposable", "@embra/reactivity", "./shared"],
     },
     {
-      title: "{ listen, isView } (utils)",
-      code: "export { listen, isView } from './src'",
+      title: "{ view, mount, when, match, each, ... } (views)",
+      code: "export { view, mount, when, match, each, isView } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
     },
     {
-      title: "{ trackFocus, trackSize, trackPointerDrag, trackDragOver }",
-      code: "export { trackFocus, trackSize, trackPointerDrag, trackDragOver } from './src'",
+      title: "{ listen, trackFocus, trackSize, ... } (events)",
+      code: "export { listen, trackFocus, trackSize, trackPointerDrag, trackDragOver } from './src'",
       externals: ["@embra/disposable", "@embra/reactivity"],
-    },
-    {
-      title: "{ svg }",
-      code: "export { svg } from './src'",
-      externals: ["@embra/disposable", "@embra/reactivity", "./dom", "./listen"],
     },
   ],
 });
