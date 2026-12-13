@@ -90,8 +90,9 @@
                     Mounts a native <code>Node</code> (<code>HTMLElement</code>, <code>DocumentFragment</code>,
                     <code>Text</code>, etc.) or <a href="../interfaces/View.html" class="tsd-kind-interface">View</a>
                     into <code>host</code> (<code>Element</code>, <code>ShadowRoot</code>,
-                    <code>DocumentFragment</code>, or a connected <code>Comment</code> anchor) and returns an idempotent
-                    <code>ManagedDisposer</code> that removes the mounted DOM and disposes the <code>View</code>.
+                    <code>DocumentFragment</code>, or a <code>Comment</code> anchor with a parent node) and returns an
+                    idempotent <code>ManagedDisposer</code> that removes the mounted DOM and disposes the
+                    <code>View</code>.
                   </p>
                   <p>
                     Works standalone (<code>const unmount = mount(document.body, App())</code>), with
@@ -114,7 +115,7 @@
                       <div class="tsd-comment tsd-typography">
                         <p>
                           Target container (<code>Element</code> / <code>ShadowRoot</code> /
-                          <code>DocumentFragment</code>) or connected <code>Comment</code> anchor.
+                          <code>DocumentFragment</code>) or a <code>Comment</code> anchor with a parent node.
                         </p>
                       </div>
                     </li>
@@ -150,7 +151,7 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/01ae39b857a0493a108dc8e420e051660be0e98a/src/view.ts#L340"
+                        href="https://github.com/embrajs/dom/blob/f1d895c68180d13f0de5ff84c2f708a7aa9c284f/src/view.ts#L340"
                         >src/view.ts:340</a
                       >
                     </li>
