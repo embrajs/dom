@@ -1,10 +1,9 @@
 // Compile against the packaged declarations after the build. Never executed.
 
 import { type Readable, writable } from "@embra/reactivity";
-import { bindAttr, bindValue, cls, each, type H, match, type View, viewScope, when } from "../dist/index.mjs";
+import { bindAttr, bindValue, cls, each, match, type View, viewScope, when } from "../dist/index.mjs";
 
 const s = viewScope();
-const h: H = s.getH();
 const label = writable("title"),
   active = writable(true);
 declare const optional: { active?: Readable<boolean> };
@@ -18,8 +17,8 @@ declare function Select<T>(props: { items: T[]; key: (v: T) => string }): View<H
 
 const input: HTMLInputElement = s.h("input", { setup: (node, scope) => scope.use(bindValue(node, label)) });
 let ref: HTMLInputElement;
-h("input", { setup: (node) => (ref = node) });
-const button: HTMLButtonElement = h(
+s.h("input", { setup: (node) => (ref = node) });
+const button: HTMLButtonElement = s.h(
   "button",
   {
     className: cls("btn", { active }),
@@ -30,8 +29,8 @@ const button: HTMLButtonElement = h(
   },
   [label, [input]],
 );
-const _select: HTMLSelectElement = h(Select({ items: [{ id: "1" }], key: (v) => v.id }));
-const _nullable: HTMLInputElement | null = h(flag && child);
+const _select: HTMLSelectElement = s.h(Select({ items: [{ id: "1" }], key: (v) => v.id }));
+const _nullable: HTMLInputElement | null = s.h(flag && child);
 const _staticName: string = cls(["btn", false, { active: true }]);
 const _dynamic: Readable<string> = cls("btn", [[label]]);
 bindAttr(button, "class", cls({ active }));
@@ -53,21 +52,19 @@ const _conditional: Readable<string> = cls(flag && label);
 cls(active);
 // @ts-expect-error Switches must be boolean
 cls({ active: label });
-// @ts-expect-error Unbound receiver
-const _unbound: H = s.h;
 const { h: detached } = s;
 // @ts-expect-error Receiver is required
 detached("div");
 // @ts-expect-error Raw views cannot be children
-h("main", child);
+s.h("main", child);
 // @ts-expect-error Components must be invoked
-h(Select);
+s.h(Select);
 // @ts-expect-error Wrong property signal
-h("button", { disabled: label });
+s.h("button", { disabled: label });
 // @ts-expect-error Use cls to combine class names
-h("div", { className: ["btn"] });
+s.h("div", { className: ["btn"] });
 // @ts-expect-error Text signals only
-h("p", writable([input]));
+s.h("p", writable([input]));
 each(
   writable([1]),
   (v) => v,
@@ -110,5 +107,5 @@ match(mixedKey, "code", {
 });
 // @ts-expect-error Removed primitive case table
 match(label, { a: () => button });
-// @ts-expect-error Use h(child) for adoption
+// @ts-expect-error Use s.h(child) for adoption
 s.view(child);

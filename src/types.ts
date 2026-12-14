@@ -276,18 +276,6 @@ export type HProps<E extends HTMLElement> = NonPropsBrand & {
 };
 
 /**
- * Bound HTML builder and child View adopter returned by {@link ViewScope.getH}.
- *
- * @category Types
- */
-export interface H {
-  <T extends Node>(this: void, view: View<T>): T;
-  <T extends Node>(this: void, view: View<T> | null | undefined | false): T | null;
-  <K extends TagName>(this: void, tag: K, ...children: HChild[]): ElementOf<K>;
-  <K extends TagName>(this: void, tag: K, props: HProps<ElementOf<K>>, ...children: HChild[]): ElementOf<K>;
-}
-
-/**
  * Build HTML and register resources during view or branch setup.
  *
  * @category Types
@@ -297,8 +285,6 @@ export interface ViewScope extends Scope {
   h<T extends Node>(this: ViewScope, view: View<T> | null | undefined | false): T | null;
   h<K extends TagName>(this: ViewScope, tag: K, ...children: HChild[]): ElementOf<K>;
   h<K extends TagName>(this: ViewScope, tag: K, props: HProps<ElementOf<K>>, ...children: HChild[]): ElementOf<K>;
-  /** Bind h once for local use in nested markup. */
-  getH(): H;
 }
 
 // Type-only marker for roots whose children can change after insertion.

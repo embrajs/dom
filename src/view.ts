@@ -23,7 +23,7 @@ import {
   setStyle,
   toNodes,
 } from "./shared";
-import type { H, MountHost, MountTarget, StyleProp, View, ViewScope, WritableDomProp } from "./types";
+import type { MountHost, MountTarget, StyleProp, View, ViewScope, WritableDomProp } from "./types";
 
 /** @internal */
 export type OwnedViewScope = OwnedScope<ViewScope>;
@@ -226,9 +226,6 @@ function scopeH(this: OwnedViewScope, first: any, props?: any): any {
 const ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__PURE__ */ (() => {
   class ViewScopeClass extends AbstractScope {
     declare h: ViewScope["h"];
-    getH(): H {
-      return this.h.bind(this) as H;
-    }
   }
   // Attach top-level `scopeH` instead of defining `h()` inside the class body;
   // see the comment above `scopeH` for why keeping it top-level matters for gzip.

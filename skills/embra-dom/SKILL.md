@@ -16,7 +16,7 @@ Choose the right layer by where the DOM comes from:
 
 | Scenario                        | Use                                                                                                                | Notes                                                                                                                                                  |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Reactive UI & components**    | `view`, `s.h` / `s.getH()`, `cls`, `when`, `match`, `each`, `mount` (`viewScope` for `class` widgets)              | Build native HTML with inline reactive bindings/events and adopt child `View`s via `s.h(Child())`.                                                     |
+| **Reactive UI & components**    | `view`, `s.h`, `cls`, `when`, `match`, `each`, `mount` (`viewScope` for `class` widgets)                           | Build native HTML with inline reactive bindings/events and adopt child `View`s via `s.h(Child())`.                                                     |
 | **Existing DOM or `s.h` setup** | `bindText`, `bindProp`, `bindAttr`, `bindStyle`, `bindClassToggle`, `bindValue`, `bindChecked`, `listen`, `track*` | Enhance SSR / `<template>` / Shadow DOM / third-party DOM directly, or wire two-way forms & observers inside `setup(node, s)`. Zero peer runtime deps. |
 | **Static HTML & SVG**           | `el`, `svg`                                                                                                        | Plain native HTML/SVG trees with zero reactivity, zero `Scope`, and zero peer runtime deps (SVG icons, Web Component `constructor()`).                 |
 
@@ -32,9 +32,10 @@ Choose the right layer by where the DOM comes from:
 ## 2. Views, Scoped HTML & Classes (`view` / `viewScope` / `s.h` / `cls`)
 
 - **`view((s) => root, options?)`**: builds a self-owning `View<T>` (`{ el, dispose }`) backed by a `ViewScope` (`s`, which extends `@embra/disposable` `Scope` and hides `dispose()`/`flush()` at compile time). If `fn` throws, already-registered resources on `s` are disposed automatically.
-- **`viewScope(options?)`**: creates an independently owned `OwnedScope<ViewScope>` for stateful `class` widgets that want `s.h` / `s.getH()` while exposing methods; the owner must dispose it on construction failure (`try/catch`) and teardown.
-- **Scoped HTML & child adoption (`s.h` / `s.getH()`)**:
-  - `s.h(tag, props?, ...children)` builds a native HTML element whose bindings and listeners belong to `s`. Use `const h = s.getH()` for a local alias in nested trees; never destructure `s.h` (loses `this`).
+- **`viewScope(options?)`**: creates an independently owned `OwnedScope<ViewScope>` for stateful `class` widgets that want `s.h` while exposing methods; the owner must dispose it on construction failure (`try/catch`) and teardown.
+- **Scoped HTML & child adoption (`s.h`)**:
+  - `s.h(tag, props?, ...children)` builds a native HTML element whose bindings and listeners belong to `s`. Call `s.h` directly to preserve its `this` binding.
+  - Pass pure `derived()` and `computed()` signals directly to bindings and control flow. They disconnect from upstream dependencies when their last observer leaves. Use `s.use` for owned state (`writable`) and subscriptions you create yourself.
   - Pass constants or signals to writable properties, `className`, individual `attrs` and `style` entries, and text children. A single `Readable` text child binds `node.textContent` directly (`bindText` fast path); mixed or array `Readable` children create dedicated `Text` nodes.
   - Nested child arrays flatten recursively at creation time (subsequent array mutations do not update the DOM); `null`/`undefined`/`false` are skipped, `0` and `""` are preserved.
   - Initialization order: regular props (excluding `value`/`checked`/`setup`), `attrs`, `style`, `on` -> children -> deferred `value` and `checked` -> synchronous `setup(node, s)`.
@@ -52,18 +53,17 @@ import { bindValue, cls, type View, view, viewScope } from "@embra/dom";
 // Idiomatic component with s.h, cls, and setup
 function SearchField() {
   return view((s) => {
-    const h = s.getH();
     const query$ = s.use(writable(""));
-    const empty$ = s.use(derived(query$, (q) => q.length === 0));
-    const input = h("input", {
+    const empty$ = derived(query$, (q) => q.length === 0);
+    const input = s.h("input", {
       type: "search",
       className: cls("input", { empty: empty$ }),
       setup: (node, owner) => owner.use(bindValue(node, query$)),
     });
-    return h(
+    return s.h(
       "div",
       input,
-      h("button", { disabled: empty$, on: { click: () => (query$.set(""), input.focus()) } }, "Clear"),
+      s.h("button", { disabled: empty$, on: { click: () => (query$.set(""), input.focus()) } }, "Clear"),
     );
   });
 }
@@ -96,9 +96,9 @@ class SearchBox implements View<HTMLDivElement> {
 }
 
 // Common mistakes:
-// ❌ const { h } = s; h("div");                       -> ✅ const h = s.getH(); h("div");
-// ❌ h("main", Header(), Editor());                   -> ✅ h("main", h(Header()), h(Editor()));
-// ❌ h("input", { value: query$ }) // for two-way     -> ✅ h("input", { setup: (n, s) => s.use(bindValue(n, query$)) })
+// ❌ const { h } = s; h("div");                       -> ✅ s.h("div");
+// ❌ s.h("main", Header(), Editor());                   -> ✅ s.h("main", s.h(Header()), s.h(Editor()));
+// ❌ s.h("input", { value: query$ }) // for two-way     -> ✅ s.h("input", { setup: (n, s) => s.use(bindValue(n, query$)) })
 // ❌ view((s) => { const n = el("span"); s.use(bindText(n, v$)); return n; }) -> ✅ view((s) => s.h("span", v$))
 ```
 
@@ -125,16 +125,15 @@ type State = { status: "loading" } | { status: "ready"; title: string };
 
 export function App() {
   return view((s) => {
-    const h = s.getH();
     const query$ = s.use(writable(""));
     const tab$ = s.use(writable<"list" | "search">("list"));
     const items$ = s.use(writable([{ id: 1, title: "Write tests" }]));
     const state$ = s.use(writable<State>({ status: "loading" }));
 
-    return h(
+    return s.h(
       "main",
-      h("button", { on: { click: () => tab$.set("search") } }, "Search"),
-      h(
+      s.h("button", { on: { click: () => tab$.set("search") } }, "Search"),
+      s.h(
         match(tab$, (branch, tab) => {
           if (tab === "search") {
             return branch.h("input", {
@@ -148,19 +147,32 @@ export function App() {
               each(
                 items$,
                 (item) => item.id,
-                (row, item$) => row.h("li", row.use(derived(item$, (item) => item.title))),
+                (row, item$) =>
+                  row.h(
+                    "li",
+                    derived(item$, (item) => item.title),
+                  ),
               ),
             ),
           );
         }),
       ),
-      h(
+      s.h(
         match(state$, "status", {
           loading: (branch) => branch.h("p", "Loading…"),
-          ready: (branch, data$) => branch.h("h2", branch.use(derived(data$, (data) => data.title))),
+          ready: (branch, data$) =>
+            branch.h(
+              "h2",
+              derived(data$, (data) => data.title),
+            ),
         }),
       ),
-      h(when(s.use(derived(query$, (q) => q || null)), (branch, q$) => branch.h("p", "Query: ", q$))),
+      s.h(
+        when(
+          derived(query$, (q) => q || null),
+          (branch, q$) => branch.h("p", "Query: ", q$),
+        ),
+      ),
     );
   });
 }

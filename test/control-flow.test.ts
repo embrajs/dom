@@ -882,7 +882,7 @@ describe("match identities", () => {
     const state = writable({ key: NaN, title: "one" });
     const stop = mount(
       document.body,
-      match(state, "key", { NaN: (s, v) => s.h("input", { title: s.use(derived(v, (x) => x.title)) }) }),
+      match(state, "key", { NaN: (s, v) => s.h("input", { title: derived(v, (x) => x.title) }) }),
     );
     const input = document.body.querySelector('input[title="one"]') as HTMLInputElement;
     input.focus();

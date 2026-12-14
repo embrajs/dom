@@ -16,7 +16,6 @@ export type {
   ElChild,
   ElementOf,
   ElProps,
-  H,
   HChild,
   HProps,
   MountHost,

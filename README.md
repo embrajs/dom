@@ -55,15 +55,14 @@ import { cls, mount, view } from "@embra/dom";
 
 function Counter() {
   return view((s) => {
-    const h = s.getH();
     const count$ = s.use(writable(0));
-    const full$ = s.use(derived(count$, (n) => n >= 10));
+    const full$ = derived(count$, (n) => n >= 10);
 
-    return h(
+    return s.h(
       "div",
       { className: cls("counter", { full: full$ }) },
-      h("span", "Count: ", count$),
-      h(
+      s.h("span", "Count: ", count$),
+      s.h(
         "button",
         {
           disabled: full$,
@@ -79,7 +78,7 @@ const unmount = mount(document.body, Counter());
 // Call unmount() on teardown.
 ```
 
-`view((s) => root)` creates a self-owning `View` (`{ el, dispose }`) backed by a `ViewScope` (`s`). Inside `view`, `s.h` (or its local alias `const h = s.getH()`) builds real native HTML elements with scoped bindings and adopts child `View`s; `mount()` inserts the root and returns an idempotent teardown disposer.
+`view((s) => root)` creates a self-owning `View` (`{ el, dispose }`) backed by a `ViewScope` (`s`). Inside `view`, `s.h` builds real native HTML elements with scoped bindings and adopts child `View`s; `mount()` inserts the root and returns an idempotent teardown disposer.
 
 ### Scoped HTML, `cls`, and `setup`
 
@@ -87,22 +86,23 @@ Inside a `ViewScope`, `s.h` is the primary way to build elements and adopt child
 
 | Position in `s.h`                    | Behavior                                                                                              |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `h("span", text$)`                   | Text node (`bindText`); single text signal updates `textContent` directly, mixed children use `Text`  |
+| `s.h("span", text$)`                 | Text node (`bindText`); single text signal updates `textContent` directly, mixed children use `Text`  |
 | `{ disabled: busy$ }`                | Writable DOM property (`bindProp`); constants write directly, signals bind one-way                    |
 | `{ className: cls("btn", { ... }) }` | Whole-element HTML `className` (`bindProp`); `cls()` returns a static string or lazy `computed`       |
 | `{ attrs: { "aria-label": hint$ } }` | Individual HTML attributes (`bindAttr`); `false`/`null`/`undefined` removes, `true` sets `""`         |
 | `{ style: { color: color$ } }`       | Individual camelCase or `--custom` CSS properties (`bindStyle`); explicit CSS strings only            |
 | `{ on: { click } }`                  | Fixed standard `HTMLElementEventMap` listeners (`listen`), auto-removed on scope disposal             |
 | `{ setup: (node, s) => ... }`        | Runs synchronously after children, `value`, and `checked`; register two-way forms or observers on `s` |
-| `h(Child())` / `h(when(...))`        | Adopts a child `View` immediately onto the scope and returns its native `el` (falsy returns `null`)   |
+| `s.h(Child())` / `s.h(when(...))`    | Adopts a child `View` immediately onto the scope and returns its native `el` (falsy returns `null`)   |
 
 Key rules:
 
-- Call `const h = s.getH()` for a concise local alias; destructuring `s.h` loses its receiver and is rejected by TypeScript.
+- Call `s.h` directly. TypeScript rejects calls to a destructured `h` because it requires a scope as its receiver.
+- Pass pure `derived()` and `computed()` signals directly to bindings and control flow. They disconnect from upstream dependencies when their last observer leaves. Use `s.use` for owned state (`writable`) and subscriptions you create yourself.
 - Nested child arrays flatten recursively at creation time (subsequent array mutations do not update the DOM); `null`, `undefined`, and `false` are skipped while `0` and `""` are preserved.
 - `value` and `checked` props are always one-way, even for `Writable` signals. For two-way editing, wire `bindValue` or `bindChecked` inside `setup(node, s)` instead of setting the same property.
 - `setup(node, s)` ignores its return value—register every resource with `s.use(...)` as you create it.
-- Call child components directly and wrap each immediately with `h(Child())`. Left-to-right evaluation ensures earlier siblings are already owned if a later sibling throws.
+- Call child components directly and wrap each immediately with `s.h(Child())`. Left-to-right evaluation ensures earlier siblings are already owned if a later sibling throws.
 
 ```ts
 import { derived, withSetter, writable } from "@embra/reactivity";
@@ -110,13 +110,12 @@ import { bindClassToggle, bindValue, listen, mount, view } from "@embra/dom";
 
 function DigitsField() {
   return view((s) => {
-    const h = s.getH();
     const raw$ = s.use(writable("10"));
     const digits$ = withSetter(raw$, (v: string) => raw$.set(v.replace(/\D/g, "")));
-    const empty$ = s.use(derived(raw$, (v) => v.length === 0));
-    const chars$ = s.use(derived(raw$, (v) => String(v.length)));
+    const empty$ = derived(raw$, (v) => v.length === 0);
+    const chars$ = derived(raw$, (v) => String(v.length));
 
-    const input = h("input", {
+    const input = s.h("input", {
       className: "digits",
       type: "text",
       placeholder: "Digits only",
@@ -136,7 +135,7 @@ function DigitsField() {
       }),
     );
 
-    return h("div", { className: "field" }, input);
+    return s.h("div", { className: "field" }, input);
   });
 }
 
@@ -145,7 +144,7 @@ const unmount = mount(document.body, DigitsField());
 
 ### Control Flow & Mounting (`when` / `match` / `each` / `mount`)
 
-Control-flow primitives return a `View<DynamicFragment>`. Adopt them inline with `h(...)` so their lifetime is owned by the enclosing scope, and always build inside each callback using that callback's own scope (`branch` / `row`):
+Control-flow primitives return a `View<DynamicFragment>`. Adopt them inline with `s.h(...)` so their lifetime is owned by the enclosing scope, and always build inside each callback using that callback's own scope (`branch` / `row`):
 
 - `when(source$, (branch, value$) => ..., fallback?)`: mounts while `source$` is not `null`, `undefined`, or `false` (`0` and `""` stay mounted), updating `value$` in place without rebuilding DOM.
 - `match(source$, (branch, value) => ...)`: receives each value snapshot (including `null` and `undefined`) and rebuilds the branch on `SameValueZero` changes. Ideal for `switch` statements or dynamic component functions (`Page && branch.h(Page())`).
@@ -163,17 +162,16 @@ const Header = (title: string) => view((s) => s.h("h1", title));
 
 export function App() {
   return view((s) => {
-    const h = s.getH();
     const query$ = s.use(writable(""));
     const tab$ = s.use(writable<"list" | "search">("list"));
     const items$ = s.use(writable([{ id: 1, title: "Write tests" }]));
     const state$ = s.use(writable<State>({ status: "loading" }));
 
-    return h(
+    return s.h(
       "main",
-      h(Header("Tasks")),
-      h("button", { on: { click: () => tab$.set("search") } }, "Search"),
-      h(
+      s.h(Header("Tasks")),
+      s.h("button", { on: { click: () => tab$.set("search") } }, "Search"),
+      s.h(
         match(tab$, (branch, tab) => {
           if (tab === "search") {
             return branch.h("input", {
@@ -187,19 +185,32 @@ export function App() {
               each(
                 items$,
                 (item) => item.id,
-                (row, item$) => row.h("li", row.use(derived(item$, (item) => item.title))),
+                (row, item$) =>
+                  row.h(
+                    "li",
+                    derived(item$, (item) => item.title),
+                  ),
               ),
             ),
           );
         }),
       ),
-      h(
+      s.h(
         match(state$, "status", {
           loading: (branch) => branch.h("p", "Loading…"),
-          ready: (branch, data$) => branch.h("h2", branch.use(derived(data$, (data) => data.title))),
+          ready: (branch, data$) =>
+            branch.h(
+              "h2",
+              derived(data$, (data) => data.title),
+            ),
         }),
       ),
-      h(when(s.use(derived(query$, (q) => q || null)), (branch, q$) => branch.h("p", "Query: ", q$))),
+      s.h(
+        when(
+          derived(query$, (q) => q || null),
+          (branch, q$) => branch.h("p", "Query: ", q$),
+        ),
+      ),
     );
   });
 }
@@ -276,7 +287,7 @@ const select = el(
 
 ### Class Widgets (`viewScope`)
 
-Use `viewScope()` when a `class` widget owns its lifetime, wants `h` / `getH()`, and exposes instance methods:
+Use `viewScope()` when a `class` widget owns its lifetime, uses `s.h`, and exposes instance methods:
 
 ```ts
 import { writable, type Writable } from "@embra/reactivity";

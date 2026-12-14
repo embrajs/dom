@@ -2,7 +2,7 @@ import { trackLeaks } from "@embra/disposable/debug";
 import { computed, flush, writable } from "@embra/reactivity";
 import { inspect } from "@embra/reactivity/debug";
 import { describe, expect, it, vi } from "vitest";
-import { bindAttr, bindValue, cls, el, view, viewScope, when } from "../src";
+import { bindAttr, bindValue, cls, el, type ViewScope, view, viewScope, when } from "../src";
 import { setDevMode } from "./setup";
 
 describe("cls", () => {
@@ -52,12 +52,11 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
   it("owns signals, nested child arrays and listeners until disposal", () => {
     setDevMode(dev);
     const s = viewScope({ name: "widget" });
-    const h = s.getH();
     const text = writable<string | null>("start");
     const busy = writable(false);
     const color = writable("red");
     const click = vi.fn();
-    const node = h(
+    const node = s.h(
       "button",
       {
         title: undefined,
@@ -73,7 +72,7 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
       undefined,
       0,
       "",
-      [h("i", "icon"), [text]],
+      [s.h("i", "icon"), [text]],
     );
     expect(node.textContent).toBe("0iconstart");
     expect(node.childNodes).toHaveLength(4);
@@ -92,16 +91,16 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
     expect(node.style.color).toBe("blue");
     expect(node.textContent).toBe("0icon");
     expect(node.hasAttribute("aria-label")).toBe(false);
-    const label = h("span", text);
-    const prefixed = h("span", "v:", text);
-    const mixed = h("span", ["a", null, text] as const);
+    const label = s.h("span", text);
+    const prefixed = s.h("span", "v:", text);
+    const mixed = s.h("span", ["a", null, text] as const);
     text.set("ok");
     flush();
     expect(label.textContent).toBe("ok");
     expect(prefixed.textContent).toBe("v:ok");
     expect(mixed.textContent).toBe("aok");
-    expect(h("div", null).childNodes).toHaveLength(0);
-    expect(h(null)).toBeNull();
+    expect(s.h("div", null).childNodes).toHaveLength(0);
+    expect(s.h(null)).toBeNull();
     s.dispose();
     busy.set(false);
     text.set("late");
@@ -110,20 +109,19 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
     expect(click).toHaveBeenCalledTimes(1);
     expect(node.disabled).toBe(true);
     expect(label.textContent).toBe("ok");
-    expect(() => h("div")).toThrow(ReferenceError);
+    expect(() => s.h("div")).toThrow(ReferenceError);
     expect(() => s.h(false)).toThrow(ReferenceError);
   });
 
   it("preserves text and form initialization across both HTML entry points", () => {
     setDevMode(dev);
     const s = viewScope();
-    const h = s.getH();
     const label = writable("second");
-    const select = h(
+    const select = s.h(
       "select",
       { value: "b" },
-      h("option", { value: "a" }, "first"),
-      h("option", { value: "b" }, label),
+      s.h("option", { value: "a" }, "first"),
+      s.h("option", { value: "b" }, label),
     );
     const plain = el(
       "select",
@@ -134,8 +132,8 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
     expect(select.outerHTML).toBe(plain.outerHTML);
     expect(select.selectedIndex).toBe(1);
     expect(plain.selectedIndex).toBe(1);
-    expect(h("span", "").childNodes).toHaveLength(1);
-    expect(h("span", 0).textContent).toBe("0");
+    expect(s.h("span", "").childNodes).toHaveLength(1);
+    expect(s.h("span", 0).textContent).toBe("0");
     label.set("updated");
     flush();
     expect(select.options[1].text).toBe("updated");
@@ -146,13 +144,12 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
   it("defers form properties and leaves write-back to setup", () => {
     setDevMode(dev);
     const s = viewScope();
-    const h = s.getH();
     const value = writable("b"),
       checked = writable(true);
     const a = vi.fn(),
       b = vi.fn(),
       external = vi.fn();
-    const select = h(
+    const select = s.h(
       "select",
       {
         value,
@@ -164,21 +161,21 @@ describe.each([true, false])("HTML builder (dev=%s)", (dev) => {
           return a;
         },
       },
-      h("option", "a"),
-      h("option", "b"),
+      s.h("option", "a"),
+      s.h("option", "b"),
     );
-    const box = h("input", { checked, type: "checkbox", setup: () => external });
+    const box = s.h("input", { checked, type: "checkbox", setup: () => external });
     expect(box.checked).toBe(true);
     box.click();
     expect(checked.get()).toBe(true);
     select.value = "a";
     select.dispatchEvent(new Event("change"));
     expect(value.get()).toBe("b");
-    const input = h("input", { setup: (node, owner) => owner.use(bindValue(node, value)) });
+    const input = s.h("input", { setup: (node, owner) => owner.use(bindValue(node, value)) });
     input.value = "a";
     input.dispatchEvent(new Event("input"));
     expect(value.get()).toBe("a");
-    const range = h("input", { value: "150", type: "range", max: "200" });
+    const range = s.h("input", { value: "150", type: "range", max: "200" });
     expect(range.value).toBe("150");
     s.dispose();
     expect(a).toHaveBeenCalledTimes(1);
@@ -283,16 +280,15 @@ it("requires local fragment ownership at roots, branch returns and inside child 
   expect(report.leaks).toEqual([]);
 });
 
-it("checks the owner even for a previously unused standalone scope and cached builder", () => {
+it("checks the owner even for a previously unused standalone scope and a captured view scope", () => {
   const outer = viewScope();
-  const h = outer.getH();
-  expect(() => view(() => h("div"))).toThrow(/Outer/);
-  let stale!: typeof h;
+  expect(() => view(() => outer.h("div"))).toThrow(/Outer/);
+  let stale!: ViewScope;
   const app = view((s) => {
-    stale = s.getH();
-    return stale("span");
+    stale = s;
+    return stale.h("span");
   });
-  expect(() => stale("div")).toThrow(/after/);
+  expect(() => stale.h("div")).toThrow(/after/);
   app.dispose();
   outer.dispose();
 });
