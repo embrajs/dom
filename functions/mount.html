@@ -95,6 +95,12 @@
                     <code>View</code>.
                   </p>
                   <p>
+                    Any <code>View&lt;DocumentFragment&gt;</code> (from <code>when</code>/<code>match</code>/<code
+                      >each</code
+                    >, <code>view()</code>, or custom extensions) owns its own DOM cleanup on <code>dispose()</code>;
+                    bare <code>Node</code>s and <code>View&lt;Element&gt;</code> are removed by <code>mount()</code>.
+                  </p>
+                  <p>
                     Works standalone (<code>const unmount = mount(document.body, App())</code>), with
                     <code>using</code>, adopted by a parent scope for portals (<code
                       >s.use(mount(document.body, Dialog()))</code
@@ -151,8 +157,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/ff13705121b302cbbd438764a99d83f1db75ac46/src/view.ts#L337"
-                        >src/view.ts:337</a
+                        href="https://github.com/embrajs/dom/blob/72b77c0a02894f1a531599dca9d3e12d6524afa9/src/view.ts#L352"
+                        >src/view.ts:352</a
                       >
                     </li>
                   </ul>

@@ -76,7 +76,11 @@
               <code>class</code> widget owning a <code>@embra/disposable</code> <code>Scope</code>. Consume inline
               inside a parent component with
               <code>s.h(child)</code> or mount directly with
-              <a href="../functions/mount.html" class="tsd-kind-function">mount</a>.
+              <a href="../functions/mount.html" class="tsd-kind-function">mount</a>. Under the
+              <code>View&lt;DocumentFragment&gt;</code> contract, any <code>View</code> whose <code>el</code> is a
+              <code>DocumentFragment</code> is responsible for cleaning up its own inserted DOM nodes in
+              <code>dispose()</code> (handled automatically by <code>view()</code>, <code>when()</code>,
+              <code>match()</code>, and <code>each()</code>).
             </p>
           </div>
         </section>
@@ -128,8 +132,8 @@
           <ul>
             <li>
               Defined in
-              <a href="https://github.com/embrajs/dom/blob/ff13705121b302cbbd438764a99d83f1db75ac46/src/types.ts#L193"
-                >src/types.ts:193</a
+              <a href="https://github.com/embrajs/dom/blob/72b77c0a02894f1a531599dca9d3e12d6524afa9/src/types.ts#L195"
+                >src/types.ts:195</a
               >
             </li>
           </ul>
@@ -202,8 +206,8 @@
                   <li>
                     Defined in
                     <a
-                      href="https://github.com/embrajs/dom/blob/ff13705121b302cbbd438764a99d83f1db75ac46/src/types.ts#L195"
-                      >src/types.ts:195</a
+                      href="https://github.com/embrajs/dom/blob/72b77c0a02894f1a531599dca9d3e12d6524afa9/src/types.ts#L197"
+                      >src/types.ts:197</a
                     >
                   </li>
                 </ul>
@@ -227,8 +231,8 @@
                   <li>
                     Defined in
                     <a
-                      href="https://github.com/embrajs/dom/blob/ff13705121b302cbbd438764a99d83f1db75ac46/src/types.ts#L194"
-                      >src/types.ts:194</a
+                      href="https://github.com/embrajs/dom/blob/72b77c0a02894f1a531599dca9d3e12d6524afa9/src/types.ts#L196"
+                      >src/types.ts:196</a
                     >
                   </li>
                 </ul>

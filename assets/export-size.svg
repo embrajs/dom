@@ -1,6 +1,6 @@
 <svg width="400" height="320" viewBox="0 0 400 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="titleId descId">
   <title id="titleId">@embra/dom</title>
-  <desc id="descId">Minified, gzipped export sizes: { view, viewScope, mount, isView } (views): 1.07 kB; { bindText, bindProp, bindAttr, ... } (bindings): 635 B; { when, match, each } (control): 893 B; { listen, trackFocus, trackSize, ... } (events): 1.06 kB; { el, svg } (elements): 425 B; { cls }: 229 B</desc>
+  <desc id="descId">Minified, gzipped export sizes: { view, viewScope, mount, isView } (views): 1.1 kB; { bindText, bindProp, bindAttr, ... } (bindings): 635 B; { when, match, each } (control): 903 B; { listen, trackFocus, trackSize, ... } (events): 1.08 kB; { el, svg } (elements): 425 B; { cls }: 229 B</desc>
   <style>
     .header {
       font: 600 18px 'Segoe UI', Ubuntu, Sans-Serif;
@@ -27,7 +27,7 @@
   <g transform="translate(25, 50)">
     <g transform="translate(0, 0)">
       <text x="2" y="15" class="text">{ view, viewScope, mount, isView } (views)</text>
-      <text x="315" y="34" class="text">1.07 kB</text>
+      <text x="315" y="34" class="text">1.1 kB</text>
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4c1b37" />
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4a1b" />
     </g>
@@ -35,31 +35,31 @@
       <text x="2" y="15" class="text">{ bindText, bindProp, bindAttr, ... } (bindings)</text>
       <text x="315" y="34" class="text">635 B</text>
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4c1b37" />
-      <rect x="0" y="25" width="178.71" height="8" rx="5" ry="5" fill="#fb4a1b" />
+      <rect x="0" y="25" width="172.87" height="8" rx="5" ry="5" fill="#fb4a1b" />
     </g>
     <g transform="translate(0, 80)">
       <text x="2" y="15" class="text">{ when, match, each } (control)</text>
-      <text x="315" y="34" class="text">893 B</text>
+      <text x="315" y="34" class="text">903 B</text>
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4c1b37" />
-      <rect x="0" y="25" width="251.31" height="8" rx="5" ry="5" fill="#fb4a1b" />
+      <rect x="0" y="25" width="245.83" height="8" rx="5" ry="5" fill="#fb4a1b" />
     </g>
     <g transform="translate(0, 120)">
       <text x="2" y="15" class="text">{ listen, trackFocus, trackSize, ... } (events)</text>
-      <text x="315" y="34" class="text">1.06 kB</text>
+      <text x="315" y="34" class="text">1.08 kB</text>
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4c1b37" />
-      <rect x="0" y="25" width="299.16" height="8" rx="5" ry="5" fill="#fb4a1b" />
+      <rect x="0" y="25" width="294.01" height="8" rx="5" ry="5" fill="#fb4a1b" />
     </g>
     <g transform="translate(0, 160)">
       <text x="2" y="15" class="text">{ el, svg } (elements)</text>
       <text x="315" y="34" class="text">425 B</text>
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4c1b37" />
-      <rect x="0" y="25" width="119.61" height="8" rx="5" ry="5" fill="#fb4a1b" />
+      <rect x="0" y="25" width="115.7" height="8" rx="5" ry="5" fill="#fb4a1b" />
     </g>
     <g transform="translate(0, 200)">
       <text x="2" y="15" class="text">{ cls }</text>
       <text x="315" y="34" class="text">229 B</text>
       <rect x="0" y="25" width="300" height="8" rx="5" ry="5" fill="#fb4c1b37" />
-      <rect x="0" y="25" width="64.45" height="8" rx="5" ry="5" fill="#fb4a1b" />
+      <rect x="0" y="25" width="62.34" height="8" rx="5" ry="5" fill="#fb4a1b" />
     </g>
   </g>
 </svg>

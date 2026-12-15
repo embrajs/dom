@@ -114,7 +114,10 @@
                   <p>
                     Use <code>s.h(tag, props?, ...children)</code> for HTML with scoped bindings, or adopt a child
                     immediately with <code>s.h(Child())</code>. Register additional resources individually with
-                    <code>s.use</code>. If setup throws, the scope releases everything registered so far.
+                    <code>s.use</code>. If <code>fn</code> returns a static <code>DocumentFragment</code>,
+                    <code>view()</code> automatically adopts its nodes so
+                    <code>dispose()</code> removes them under the <code>View&lt;DocumentFragment&gt;</code> self-cleanup
+                    contract. If setup throws, the scope releases everything registered so far.
                   </p>
                 </div>
                 <section class="tsd-panel">
@@ -204,8 +207,8 @@
                     <li>
                       Defined in
                       <a
-                        href="https://github.com/embrajs/dom/blob/ff13705121b302cbbd438764a99d83f1db75ac46/src/view.ts#L304"
-                        >src/view.ts:304</a
+                        href="https://github.com/embrajs/dom/blob/72b77c0a02894f1a531599dca9d3e12d6524afa9/src/view.ts#L307"
+                        >src/view.ts:307</a
                       >
                     </li>
                   </ul>
