@@ -185,7 +185,9 @@ export type ElChild = Node | string | number | null | undefined | false;
  *
  * Created via {@link view}, control flow ({@link when} / {@link match} / {@link each}), or a
  * `class` widget owning a `@embra/disposable` `Scope`. Consume inline inside a parent component with
- * `s.h(child)` or mount directly with {@link mount}.
+ * `s.h(child)` or mount directly with {@link mount}. Under the `View<DocumentFragment>` contract,
+ * any `View` whose `el` is a `DocumentFragment` is responsible for cleaning up its own inserted
+ * DOM nodes in `dispose()` (handled automatically by `view()`, `when()`, `match()`, and `each()`).
  *
  * @typeParam T - The root DOM node type.
  * @category Types

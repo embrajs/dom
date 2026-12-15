@@ -3,6 +3,7 @@ import { formatTree, inspect, trackLeaks } from "@embra/disposable/debug";
 import { flush, writable } from "@embra/reactivity";
 import { describe, expect, it, vi } from "vitest";
 import { bindText, el, isView, listen, mount, type View, type ViewScope, view, when } from "../src";
+import { dev_getState, dev_state } from "../src/shared";
 import { setDevMode } from "./setup";
 
 class SearchBox implements View<HTMLDivElement> {
@@ -349,5 +350,137 @@ describe("mount", () => {
     expect(host.textContent).toBe("p");
     unmount();
     w.dispose();
+  });
+
+  it("enforces View<DocumentFragment> self-cleanup contract, flat dev registry, and zero prod globals", () => {
+    const contractSym = Symbol.for("@embra/dom");
+    const globals = globalThis as Record<
+      symbol,
+      | Record<
+          string,
+          {
+            dev_dynamicFrags?: WeakSet<Node>;
+            dev_adoptedDynamicFrags?: WeakMap<Node, unknown>;
+            dev?: unknown;
+          }
+        >
+      | undefined
+    >;
+    const savedContract = globals[contractSym];
+    const host = el("div");
+
+    try {
+      // 1. view() automatically adopts static DocumentFragment nodes (non-empty and empty)
+      const staticView = view(() => {
+        const frag = document.createDocumentFragment();
+        frag.append(el("span", "a"), el("span", "b"));
+        return frag;
+      });
+      const wrappedStatic = view((s) => s.h("div", s.h(staticView)));
+      const unmountWrapped = mount(host, wrappedStatic);
+      expect(host.textContent).toBe("ab");
+      unmountWrapped();
+      expect(host.textContent).toBe("");
+
+      const emptyStaticView = view(() => document.createDocumentFragment());
+      const unmountEmptyStatic = mount(host, emptyStaticView);
+      unmountEmptyStatic();
+
+      // 2. Flat dev_* registry directly on globalThis[Symbol.for("@embra/dom")].v1 (no .dev nesting)
+      expect(dev_getState()).toBe(dev_state);
+      expect(globals[contractSym]?.v1).toBe(dev_state);
+      expect(globals[contractSym]?.v1?.dev).toBeUndefined();
+      expect(globals[contractSym]?.v1?.dev_dynamicFrags).toBeInstanceOf(WeakSet);
+
+      // 3. Different contract version (v2) is isolated from v1
+      const v2Frag = document.createDocumentFragment();
+      v2Frag.append(el("span", "v2"));
+      (globals[contractSym] ??= {}).v2 = { dev_dynamicFrags: new WeakSet([v2Frag]) };
+      const unmountV2 = mount(host, v2Frag);
+      expect(host.textContent).toBe("v2");
+      unmountV2();
+      expect(host.textContent).toBe("");
+      delete globals[contractSym]?.v2;
+
+      // 4. Dev mode catches a custom View<DocumentFragment> that forgets to clean up in dispose()
+      const leakyFrag = document.createDocumentFragment();
+      leakyFrag.append(el("span", "leaky"));
+      const unmountLeaky = mount(host, { el: leakyFrag, dispose: () => {} });
+      expect(host.textContent).toBe("leaky");
+      expect(() => unmountLeaky()).toThrow(/did not remove its mounted DOM nodes in dispose\(\)/);
+      host.textContent = "";
+
+      const leakyNested = document.createDocumentFragment();
+      leakyNested.append(el("span", "nested-leaky"));
+      const parentScopeView = view((s) => s.h("div", s.h({ el: leakyNested, dispose: () => {} })));
+      const unmountParent = mount(host, parentScopeView);
+      expect(() => unmountParent()).toThrow(/did not remove its mounted DOM nodes in dispose\(\)/);
+
+      // Disposing an unmounted custom View<DocumentFragment> does not false-positive
+      const unmountedFrag = document.createDocumentFragment();
+      unmountedFrag.append(el("span", "unmounted"));
+      const unmountedWrap = view((s) => {
+        s.h({ el: unmountedFrag, dispose: () => {} });
+        return s.h("div");
+      });
+      unmountedWrap.dispose();
+
+      // 5. Custom/foreign View<DocumentFragment> works across copies in prod with zero globalThis writes
+      setDevMode(false);
+      delete globals[contractSym];
+      const foreignFrag = document.createDocumentFragment();
+      const foreignAnchor = document.createComment("foreign");
+      const initialChild = el("span", "initial");
+      foreignFrag.append(initialChild, foreignAnchor);
+      expect(Object.getOwnPropertySymbols(foreignFrag)).toEqual([]);
+
+      const foreignView = {
+        el: foreignFrag,
+        dispose: () => {
+          foreignAnchor.remove();
+        },
+      };
+      const wrapped = view((s) => s.h(foreignView));
+      const unmountForeign = mount(host, wrapped);
+      expect(host.textContent).toBe("initial");
+      expect(globals[contractSym]).toBeUndefined();
+
+      // Simulate custom branch teardown removing initialChild before unmount; mount() did not snapshot it
+      const removeSpy = vi.spyOn(initialChild, "remove");
+      initialChild.remove();
+      expect(removeSpy).toHaveBeenCalledTimes(1);
+      unmountForeign();
+      expect(removeSpy).toHaveBeenCalledTimes(1);
+      removeSpy.mockRestore();
+
+      // Custom View<DocumentFragment> inside when() branch in prod also skips snapshotting
+      const show$ = writable(true);
+      const branchFrag = document.createDocumentFragment();
+      const branchAnchor = document.createComment("branch");
+      const branchChild = el("b", "branch-init");
+      branchFrag.append(branchChild, branchAnchor);
+      const branchView = {
+        el: branchFrag,
+        dispose: () => {
+          branchAnchor.remove();
+        },
+      };
+      const outerWhen = when(show$, () => branchView);
+      const unmountOuter = mount(host, outerWhen);
+      expect(host.textContent).toBe("branch-init");
+      const branchRemoveSpy = vi.spyOn(branchChild, "remove");
+      branchChild.remove();
+      expect(branchRemoveSpy).toHaveBeenCalledTimes(1);
+      unmountOuter();
+      expect(branchRemoveSpy).toHaveBeenCalledTimes(1);
+      branchRemoveSpy.mockRestore();
+      expect(globals[contractSym]).toBeUndefined();
+    } finally {
+      if (savedContract === undefined) {
+        delete globals[contractSym];
+      } else {
+        globals[contractSym] = savedContract;
+      }
+    }
   });
 });

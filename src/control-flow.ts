@@ -1,15 +1,8 @@
 import { type Disposer, type ScopeOptions, scope, scopeMap, scopeOne } from "@embra/disposable";
 import { isReadable, type Owned, type Readable, type Writable, writable } from "@embra/reactivity";
-import { dev_assertFragmentOwner, dynamicFrags, isView, removeNodes, toNodes } from "./shared";
+import { dev_assertFragmentOwner, dev_state, isView, removeNodes, toNodes } from "./shared";
 import type { BranchResult, DynamicFragment, Present, RowResult, View, ViewScope } from "./types";
-import {
-  dev_dynamicAnchors,
-  dev_hasDynamicAnchor,
-  dev_runInBranchScope,
-  dev_sealSetupScope,
-  type OwnedViewScope,
-  viewScope,
-} from "./view";
+import { dev_hasDynamicAnchor, dev_runInBranchScope, dev_sealSetupScope, type OwnedViewScope, viewScope } from "./view";
 
 interface KeyedEntry<T> {
   item_: Owned<Writable<T>>;
@@ -33,7 +26,7 @@ function dev_assertEachRoot(result: BranchResult): void {
   if (result) {
     const isV = isView(result);
     const target = isV ? result.el : result;
-    if (dynamicFrags.has(target)) {
+    if (dev_state.dev_dynamicFrags.has(target)) {
       if (isV) {
         result.dispose();
       }
@@ -50,8 +43,10 @@ function mountBranchNodes(result: BranchResult, sub: OwnedViewScope): ChildNode[
   }
   const isV = isView(result);
   const target = isV ? sub.use(result).el : result;
-  if (dynamicFrags.has(target)) {
-    if (__DEV__) dev_assertFragmentOwner(target, sub);
+  if (__DEV__) {
+    dev_assertFragmentOwner(target, sub);
+  }
+  if (target.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && (isV || target === sub.frag_)) {
     return [target as unknown as ChildNode];
   }
   if (__DEV__ && target.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && dev_hasDynamicAnchor(target)) {
@@ -75,9 +70,9 @@ function mountSwitch(
   const frag = document.createDocumentFragment() as DynamicFragment;
   const anchor = document.createComment(__DEV__ ? (devOpt?.name as string) : "");
   frag.append(anchor);
-  dynamicFrags.add(frag);
   if (__DEV__) {
-    dev_dynamicAnchors.add(anchor);
+    dev_state.dev_dynamicFrags.add(frag);
+    dev_state.dev_dynamicAnchors.add(anchor);
   }
 
   const owner = __DEV__ ? scope(devOpt) : scope();
@@ -235,9 +230,9 @@ export function each<T, K extends string | number>(
   const frag = document.createDocumentFragment() as DynamicFragment;
   const anchor = document.createComment(__DEV__ ? "each" : "");
   frag.append(anchor);
-  dynamicFrags.add(frag);
   if (__DEV__) {
-    dev_dynamicAnchors.add(anchor);
+    dev_state.dev_dynamicFrags.add(frag);
+    dev_state.dev_dynamicAnchors.add(anchor);
   }
 
   const owner = __DEV__ ? scope(dev_eachOpt) : scope();

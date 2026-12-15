@@ -12,10 +12,10 @@ import { isReadable } from "@embra/reactivity";
 import { bindAttr, bindProp, bindStyle, bindText } from "./bind";
 import { listen } from "./listen";
 import {
-  dev_adoptedDynamicFrags,
   dev_assertFragmentOwner,
   dev_assertTextOnly,
-  dynamicFrags,
+  dev_state,
+  dev_watchFragNodes,
   isNode,
   isView,
   removeNodes,
@@ -26,23 +26,15 @@ import {
 import type { MountHost, MountTarget, StyleProp, View, ViewScope, WritableDomProp } from "./types";
 
 /** @internal */
-export type OwnedViewScope = OwnedScope<ViewScope>;
-
-/** @internal */
-export const dev_dynamicAnchors = /* @__PURE__ */ new WeakSet<Node>();
-
-const dev_scopeIds = /* @__PURE__ */ new WeakMap<Scope, number>();
-const dev_sealedScopes = /* @__PURE__ */ new WeakSet<Scope>();
-let dev_nextScopeId = 1;
-let dev_minScopeId = 0;
+export type OwnedViewScope = OwnedScope<ViewScope> & { frag_?: Node };
 
 function dev_assertValidScope(s: Scope): void {
-  if (dev_sealedScopes.has(s)) {
+  if (dev_state.dev_sealedScopes.has(s)) {
     throw new Error(
       "Cannot register resources on `s` after its `view`/`when`/`match`/`each` setup callback has returned. Manage dynamic resources with `scopeOne()` / `scopeSet()` / `scopeMap()` created during setup, or use `when`/`match`/`each`.",
     );
   }
-  if (dev_minScopeId && (dev_scopeIds.get(s) as number) < dev_minScopeId) {
+  if (dev_state.dev_minScopeId && (dev_state.dev_scopeIds.get(s) as number) < dev_state.dev_minScopeId) {
     throw new Error(
       "Outer `ViewScope` cannot register resources or child views inside a nested `view`/`when`/`match`/`each` callback. Use the callback's own `s` parameter instead.",
     );
@@ -51,22 +43,23 @@ function dev_assertValidScope(s: Scope): void {
 
 /** @internal */
 export function dev_sealSetupScope(s: Scope): void {
-  dev_sealedScopes.add(s);
+  dev_state.dev_sealedScopes.add(s);
 }
 
 /** @internal */
 export function dev_runInBranchScope<R>(sub: Scope, fn: () => R): R {
-  const prevMin = dev_minScopeId;
-  dev_minScopeId = dev_scopeIds.get(sub) as number;
+  const prevMin = dev_state.dev_minScopeId;
+  dev_state.dev_minScopeId = dev_state.dev_scopeIds.get(sub) as number;
   try {
     return fn();
   } finally {
-    dev_minScopeId = prevMin;
+    dev_state.dev_minScopeId = prevMin;
   }
 }
 
 /** @internal */
 export function dev_hasDynamicAnchor(node: Node): boolean {
+  const { dev_dynamicAnchors } = dev_state;
   for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
     if (dev_dynamicAnchors.has(cur)) {
       return true;
@@ -155,7 +148,11 @@ function scopeH(this: OwnedViewScope, first: any, props?: any): any {
           : "s.h() expects a View, an HTML tag, or null | undefined | false.",
       );
     }
-    return this.use(first).el;
+    const root = this.use(first).el;
+    if (root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */) {
+      this.frag_ = root;
+    }
+    return root;
   }
   if (this.disposed) this.use(undefined);
   const node = document.createElement(first);
@@ -226,6 +223,7 @@ function scopeH(this: OwnedViewScope, first: any, props?: any): any {
 const ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__PURE__ */ (() => {
   class ViewScopeClass extends AbstractScope {
     declare h: ViewScope["h"];
+    declare frag_?: Node;
   }
   // Attach top-level `scopeH` instead of defining `h()` inside the class body;
   // see the comment above `scopeH` for why keeping it top-level matters for gzip.
@@ -237,11 +235,14 @@ const dev_ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__
   class DevViewScopeClass extends ViewScopeImpl {
     override use<T extends DisposableLike | null | undefined>(value: T): T {
       dev_assertValidScope(this);
-      super.use(value);
-      if (isView(value) && dynamicFrags.has(value.el)) {
-        dev_adoptedDynamicFrags.set(value.el, this);
+      if (isView(value)) {
+        if (dev_state.dev_dynamicFrags.has(value.el)) {
+          dev_state.dev_adoptedDynamicFrags.set(value.el, this);
+        } else if (value.el.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */) {
+          super.use(dev_watchFragNodes(value.el));
+        }
       }
-      return value;
+      return super.use(value);
     }
 
     override useAll(items: Iterable<DisposableLike | null | undefined>): void {
@@ -265,7 +266,7 @@ const dev_ViewScopeImpl: new (options?: ScopeOptions) => OwnedViewScope = /* @__
 export function viewScope(options?: ScopeOptions): OwnedScope<ViewScope> {
   if (__DEV__) {
     const s = new dev_ViewScopeImpl(options);
-    dev_scopeIds.set(s, dev_nextScopeId++);
+    dev_state.dev_scopeIds.set(s, dev_state.dev_nextScopeId++);
     return s;
   }
   return new ViewScopeImpl(options);
@@ -276,6 +277,8 @@ export function viewScope(options?: ScopeOptions): OwnedScope<ViewScope> {
  *
  * Use `s.h(tag, props?, ...children)` for HTML with scoped bindings, or adopt a child
  * immediately with `s.h(Child())`. Register additional resources individually with `s.use`.
+ * If `fn` returns a static `DocumentFragment`, `view()` automatically adopts its nodes so
+ * `dispose()` removes them under the `View<DocumentFragment>` self-cleanup contract.
  * If setup throws, the scope releases everything registered so far.
  *
  * @param fn - Setup callback receiving a {@link ViewScope} `s` and returning a root `Node` or child `View`.
@@ -307,9 +310,18 @@ export function view<T extends Node>(fn: (s: ViewScope) => T | View<T>, options?
     : viewScope();
   try {
     const res = __DEV__ ? dev_runInBranchScope(s, () => fn(s)) : fn(s);
-    const root = isView(res) ? (s.use(res).el as T) : res;
+    const isV = isView(res);
+    const root = isV ? (s.use(res).el as T) : res;
     if (__DEV__) {
       dev_assertFragmentOwner(root, s);
+    }
+    if (!isV && root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && root !== (s as OwnedViewScope).frag_) {
+      const nodes = toNodes(root);
+      if (nodes.length) {
+        s.adopt(nodes, removeNodes);
+      }
+    }
+    if (__DEV__) {
       dev_sealSetupScope(s);
     }
     return { el: root, dispose: s.dispose };
@@ -323,6 +335,9 @@ export function view<T extends Node>(fn: (s: ViewScope) => T | View<T>, options?
  * Mounts a native `Node` (`HTMLElement`, `DocumentFragment`, `Text`, etc.) or {@link View}
  * into `host` (`Element`, `ShadowRoot`, `DocumentFragment`, or a `Comment` anchor with a parent node)
  * and returns an idempotent `ManagedDisposer` that removes the mounted DOM and disposes the `View`.
+ *
+ * Any `View<DocumentFragment>` (from `when`/`match`/`each`, `view()`, or custom extensions)
+ * owns its own DOM cleanup on `dispose()`; bare `Node`s and `View<Element>` are removed by `mount()`.
  *
  * Works standalone (`const unmount = mount(document.body, App())`), with `using`, adopted by a
  * parent scope for portals (`s.use(mount(document.body, Dialog()))`), or directly as a React
@@ -347,22 +362,28 @@ export function mount(host: MountHost, target: MountTarget): ManagedDisposer {
   const v = isView(target) ? target : null;
   const root = v ? v.el : (target as Node);
 
-  const dynamic = dynamicFrags.has(root);
+  let checkFrag: (() => void) | undefined;
   if (__DEV__) {
+    const dynamic = dev_state.dev_dynamicFrags.has(root);
     if (dynamic && !v) {
       throw new Error(
         "mount() received a raw control-flow DocumentFragment without its View. Pass the View returned by when()/match()/each() directly so its scope is disposed on unmount.",
       );
     }
-    if (!dynamic && root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ && dev_hasDynamicAnchor(root)) {
-      throw new Error(
-        "mount() received a DocumentFragment containing a control-flow anchor mixed with other nodes. Wrap them in a static root Element or mount the control-flow View directly.",
-      );
+    if (!dynamic && root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */) {
+      if (dev_hasDynamicAnchor(root)) {
+        throw new Error(
+          "mount() received a DocumentFragment containing a control-flow anchor mixed with other nodes. Wrap them in a static root Element or mount the control-flow View directly.",
+        );
+      }
+      if (v) {
+        checkFrag = dev_watchFragNodes(root);
+      }
     }
   }
 
-  // A fragment empties on insertion. Only static roots need a snapshot for unmount.
-  const nodes = dynamic ? null : toNodes(root);
+  // View<DocumentFragment> owns its own DOM cleanup; raw nodes and non-fragment Views need a snapshot.
+  const nodes = v && root.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ ? null : toNodes(root);
   if (host.nodeType === 8 /* COMMENT_NODE */) {
     (host as Comment).before(root);
   } else {
@@ -373,5 +394,8 @@ export function mount(host: MountHost, target: MountTarget): ManagedDisposer {
       removeNodes(nodes);
     }
     dispose(v);
+    if (__DEV__) {
+      checkFrag?.();
+    }
   });
 }

@@ -142,6 +142,13 @@ describe("el", () => {
     expect(() => el("div", { style: { color: sig$ } } as any)).toThrow(/style\.color.*bindStyle/);
     expect(() => el("div", { attrs: { "data-x": sig$ } } as any)).toThrow(/attrs\.data-x.*bindAttr/);
 
+    // Future @embra/reactivity protocol versions (e.g. "v2") are rejected, while non-string marker values are ignored
+    const futureSig = { [Symbol.for("@embra/reactivity")]: "v2" };
+    expect(() => el("div", futureSig as any)).toThrow(/does not accept a Readable child/);
+    const nonStringMarker = { [Symbol.for("@embra/reactivity")]: {} };
+    const ignored = el("div", { title: nonStringMarker } as any);
+    expect(ignored.title).toBe(String(nonStringMarker));
+
     childView.dispose();
 
     // Production mode skips dev checks

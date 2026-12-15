@@ -61,15 +61,39 @@ export function setAttr(el: Element, attr: string, value: AttrValue): void {
 }
 
 /**
- * Tracks control-flow `DocumentFragment`s (`when`/`match`/`each`) whose Views clean up their own
- * anchor and dynamic DOM nodes on `dispose()`, so `mount()` and outer branches never snapshot and
- * pin initial dynamic children in memory.
- * @internal
+ * Shared `__DEV__`-only contract symbol and version: lazily stores flat `dev_*` registries
+ * under `globalThis[Symbol.for("@embra/dom")][version]` for cross-copy dev checks.
  */
-export const dynamicFrags = /* @__PURE__ */ new WeakSet<Node>();
+const dev_CONTRACT_SYM = /* @__PURE__ */ Symbol.for("@embra/dom");
+const dev_CONTRACT_VERSION = "v1";
 
 /** @internal */
-export const dev_adoptedDynamicFrags = /* @__PURE__ */ new WeakMap<Node, Scope>();
+export interface DevState {
+  dev_dynamicFrags: WeakSet<Node>;
+  dev_adoptedDynamicFrags: WeakMap<Node, Scope>;
+  dev_dynamicAnchors: WeakSet<Node>;
+  dev_scopeIds: WeakMap<Scope, number>;
+  dev_sealedScopes: WeakSet<Scope>;
+  dev_nextScopeId: number;
+  dev_minScopeId: number;
+}
+
+/** @internal */
+export function dev_getState(): DevState {
+  const g = globalThis as Record<symbol, Record<string, DevState | undefined> | undefined>;
+  return ((g[dev_CONTRACT_SYM] ??= {})[dev_CONTRACT_VERSION] ??= {
+    dev_dynamicFrags: new WeakSet(),
+    dev_adoptedDynamicFrags: new WeakMap(),
+    dev_dynamicAnchors: new WeakSet(),
+    dev_scopeIds: new WeakMap(),
+    dev_sealedScopes: new WeakSet(),
+    dev_nextScopeId: 1,
+    dev_minScopeId: 0,
+  });
+}
+
+/** @internal */
+export const dev_state: DevState = /* @__PURE__ */ dev_getState();
 
 /** @internal */
 export function dev_assertTextOnly(node: Node): void {
@@ -80,9 +104,21 @@ export function dev_assertTextOnly(node: Node): void {
 
 /** @internal */
 export function dev_assertFragmentOwner(node: Node, scope: Scope): void {
-  if (dynamicFrags.has(node) && dev_adoptedDynamicFrags.get(node) !== scope) {
+  if (dev_state.dev_dynamicFrags.has(node) && dev_state.dev_adoptedDynamicFrags.get(node) !== scope) {
     throw new Error(
       "Received a raw control-flow DocumentFragment without its View in this scope. Adopt it here with s.h(child).",
     );
   }
+}
+
+/** @internal */
+export function dev_watchFragNodes(frag: Node): () => void {
+  const nodes = toNodes(frag);
+  return () => {
+    if (nodes.some((n) => n.parentNode && n.parentNode !== frag)) {
+      throw new Error(
+        "View<DocumentFragment> did not remove its mounted DOM nodes in dispose(). Use view() for automatic cleanup, or remove inserted nodes in dispose().",
+      );
+    }
+  };
 }

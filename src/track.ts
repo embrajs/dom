@@ -15,8 +15,8 @@ interface ResizeBucket {
 
 let resizeBuckets: Record<string, ResizeBucket> | undefined;
 
-function containsNode(root: Element, node: Node | null): boolean {
-  let cur: Node | null = node;
+function containsNode(root: Element, node: Node | null | undefined): boolean {
+  let cur: Node | null | undefined = node;
   while (cur) {
     if (cur === root) {
       return true;
@@ -27,8 +27,8 @@ function containsNode(root: Element, node: Node | null): boolean {
   return false;
 }
 
-function getDeepActiveElement(doc: Document): Element | null {
-  let active = doc.activeElement;
+function getDeepActiveElement(el: Element): Element | null | undefined {
+  let active = (el.getRootNode() as Document | ShadowRoot).activeElement;
   while (active?.shadowRoot?.activeElement) {
     active = active.shadowRoot.activeElement;
   }
@@ -66,7 +66,7 @@ function getDeepActiveElement(doc: Document): Element | null {
  * @category Events & Observers
  */
 export function trackFocus(el: Element, onChange: (focused: boolean) => void): Disposer {
-  let focused = containsNode(el, getDeepActiveElement(el.ownerDocument));
+  let focused = containsNode(el, getDeepActiveElement(el));
   let pendingBlur = false;
 
   const stopIn = listen(el, "focusin", () => {
@@ -96,7 +96,7 @@ export function trackFocus(el: Element, onChange: (focused: boolean) => void): D
           return;
         }
         pendingBlur = false;
-        if (!containsNode(el, getDeepActiveElement(el.ownerDocument))) {
+        if (!containsNode(el, getDeepActiveElement(el))) {
           focused = false;
           onChange(false);
         }
@@ -266,13 +266,15 @@ export function trackPointerDrag(target: Element, handlers: PointerDragHandlers)
       source = target.ownerDocument.defaultView ?? window;
     }
 
+    const fallback = source !== target;
+
     const cleanup = () => {
       stopDrag = null;
       stopMove();
       stopUp();
       stopCancel();
       stopLost?.();
-      if (source === target) {
+      if (!fallback) {
         try {
           target.releasePointerCapture(pointerId);
         } catch {
@@ -294,10 +296,10 @@ export function trackPointerDrag(target: Element, handlers: PointerDragHandlers)
       }
     };
 
-    const stopMove = listen(source, "pointermove", onPointer);
-    const stopUp = listen(source, "pointerup", onPointer);
-    const stopCancel = listen(source, "pointercancel", onPointer);
-    const stopLost = source === target ? listen(target, "lostpointercapture", onPointer) : null;
+    const stopMove = listen(source, "pointermove", onPointer, fallback);
+    const stopUp = listen(source, "pointerup", onPointer, fallback);
+    const stopCancel = listen(source, "pointercancel", onPointer, fallback);
+    const stopLost = fallback ? null : listen(target, "lostpointercapture", onPointer);
 
     stopDrag = cleanup;
   });
@@ -377,8 +379,11 @@ export function trackDragOver(target: EventTarget, handlers: DragOverHandlers): 
     handlers.onDrop?.(e as DragEvent);
   });
 
-  const stopEnd = listen(target, "dragend", () => {
-    depth = 0;
+  const stopEnd = listen((target as Node).ownerDocument ?? target, "dragend", (e) => {
+    if (depth > 0) {
+      depth = 0;
+      handlers.onLeave?.(e as DragEvent);
+    }
   });
 
   return () => {

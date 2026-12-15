@@ -32,7 +32,7 @@ Choose the right layer by where the DOM comes from:
 ## 2. Views, Scoped HTML & Classes (`view` / `viewScope` / `s.h` / `cls`)
 
 - **`view((s) => root, options?)`**: builds a self-owning `View<T>` (`{ el, dispose }`) backed by a `ViewScope` (`s`, which extends `@embra/disposable` `Scope` and hides `dispose()`/`flush()` at compile time). If `fn` throws, already-registered resources on `s` are disposed automatically.
-- **`viewScope(options?)`**: creates an independently owned `OwnedScope<ViewScope>` for stateful `class` widgets that want `s.h` while exposing methods; the owner must dispose it on construction failure (`try/catch`) and teardown.
+- **`viewScope(options?)`**: creates an independently owned `OwnedScope<ViewScope>` for stateful `class` widgets that want `s.h` while exposing methods; the owner must dispose it on construction failure (`try/catch`) and teardown. If `el` is a `DocumentFragment` (other than one adopted from `when`/`match`/`each`), register removal of its inserted nodes on the scope so `dispose()` fulfills the `View<DocumentFragment>` cleanup contract.
 - **Scoped HTML & child adoption (`s.h`)**:
   - `s.h(tag, props?, ...children)` builds a native HTML element whose bindings and listeners belong to `s`. Call `s.h` directly to preserve its `this` binding.
   - Pass pure `derived()` and `computed()` signals directly to bindings and control flow. They disconnect from upstream dependencies when their last observer leaves. Use `s.use` for owned state (`writable`) and subscriptions you create yourself.
@@ -114,7 +114,7 @@ All three control-flow functions return `View<DynamicFragment>`. When switching 
 | `each(source$, keyFn, (row, item$, idx$) => ...)` | Key added / removed                                                               | `item$` and `idx$` per key; uses `moveBefore` on connected reorders | Pass `collection.$` for `ReactiveList`/`Set`/`Map`. Wrap nested control flow in a stable row root. |
 
 - **`each` rows**: A row can return a static `Node`, a `View` with a static root, or `null`, `undefined`, or `false` to render nothing. Wrap nested control flow in a stable element such as `row.h("li", row.h(when(...)))`. If iteration or rendering throws, `each` disposes newly created rows. Existing rows retain updates already delivered.
-- **`mount(host, target)`**: mounts a `View`, `Node`, or falsy target into `Element | ShadowRoot | DocumentFragment | Comment` and returns an idempotent `ManagedDisposer` (supports `using`, portals `s.use(mount(document.body, Dialog()))`, and React `useEffect(() => mount(ref.current!, App()), [])`). A `Comment` anchor must have a parent node. Control-flow `View`s clean up dynamically without pinning initial nodes.
+- **`mount(host, target)`**: mounts a `View`, `Node`, or falsy target into `Element | ShadowRoot | DocumentFragment | Comment` and returns an idempotent `ManagedDisposer` (supports `using`, portals `s.use(mount(document.body, Dialog()))`, and React `useEffect(() => mount(ref.current!, App()), [])`). A `Comment` anchor must have a parent node. Any `View<DocumentFragment>` owns its own DOM cleanup in `dispose()` without pinning initial nodes (`view()`, `when()`, `match()`, and `each()` fulfill this automatically; custom `View<DocumentFragment>` implementations must remove their inserted nodes in `dispose()`).
 - **`isView(value)`**: runtime type guard for `View<Node>`.
 
 ```ts
@@ -271,6 +271,6 @@ class MyCounter extends HTMLElement {
   - `s.h()` rejects `"class"`, `"ref"`, reactive handlers in `on`, async/thenable `setup` callbacks, uninvoked component functions, raw `View` children, and unowned dynamic fragments.
   - `ViewScope` throws when registering on an outer `s` inside a nested `view`/`when`/`match`/`each`, when mutating `s` after setup returns (create `scopeOne()`/`scopeSet()`/`scopeMap()` during setup for dynamic post-mount resources), or when inserting an unowned dynamic fragment.
   - `each()` rejects duplicate keys, non-`Readable` collections (reminding to pass `collection.$`), and top-level control-flow `View`s as row roots.
-  - `mount()` and branch renderers reject detached `Comment` anchors, raw control-flow `DocumentFragment`s without their `View`, and manually mixed `DocumentFragment`s containing control-flow anchors.
+  - `mount()` and branch renderers reject detached `Comment` anchors, raw control-flow `DocumentFragment`s without their `View`, and manually mixed `DocumentFragment`s containing control-flow anchors; `mount()` and `ViewScope` also throw if a custom `View<DocumentFragment>` leaves mounted DOM nodes behind after `dispose()`.
   - `bindText()` (and single-text `s.h` after `setup`) rejects non-text signal values and `Element`s with multiple or non-text children; `el()` attrs, `svg()`, and `bindAttr()` reject booleans on `aria-*`; `bindClassToggle()` rejects empty tokens.
   - `el()` / `svg()` reject arrays, raw `View`s, `Readable`s (in props or any child slot), and `on`/`ref`/`setup`. Use `className` for `el()` and `class` for `svg()`.

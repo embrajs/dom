@@ -170,6 +170,49 @@ describe("trackFocus", () => {
 
     container.remove();
   });
+
+  it("tracks focus inside closed ShadowRoot and handles detached elements safely", async () => {
+    const host = document.createElement("div");
+    const closedShadow = host.attachShadow({ mode: "closed" });
+    const container = document.createElement("div");
+    const input = document.createElement("input");
+    const outside = document.createElement("button");
+    container.append(input);
+    closedShadow.append(container);
+    document.body.append(host, outside);
+
+    // Initial focus already inside closed ShadowRoot
+    input.focus();
+    const events: boolean[] = [];
+    const stop = trackFocus(container, (focused) => events.push(focused));
+    input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(events).toEqual([]);
+
+    // Null relatedTarget while focus stays inside closed ShadowRoot keeps focused = true
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    await Promise.resolve();
+    expect(events).toEqual([]);
+
+    // Null relatedTarget when focus leaves closed ShadowRoot emits false in microtask
+    input.blur();
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    await Promise.resolve();
+    expect(events).toEqual([false]);
+
+    // Detached element whose getRootNode() has no activeElement property stays unfocused
+    const detached = document.createElement("div");
+    const detachedEvents: boolean[] = [];
+    const stopDetached = trackFocus(detached, (focused) => detachedEvents.push(focused));
+    detached.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    detached.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    await Promise.resolve();
+    expect(detachedEvents).toEqual([true, false]);
+
+    stopDetached();
+    stop();
+    host.remove();
+    outside.remove();
+  });
 });
 
 describe("trackSize", () => {
@@ -408,6 +451,28 @@ describe("trackPointerDrag", () => {
     expect(onMoveHeadless).toHaveBeenCalledTimes(1);
     window.dispatchEvent(makePointerEvent("pointerup", { pointerId: 6, buttons: 0 }));
     stopHeadless();
+
+    // Window fallback uses capture phase so child stopPropagation() cannot swallow pointermove/pointerup
+    const parent = document.createElement("div");
+    const blocker = document.createElement("div");
+    parent.append(blocker);
+    document.body.append(parent);
+    parent.setPointerCapture = () => {
+      throw new Error("no capture");
+    };
+    blocker.addEventListener("pointermove", (e) => e.stopPropagation());
+    blocker.addEventListener("pointerup", (e) => e.stopPropagation());
+
+    const onCaptureMove = vi.fn();
+    const onCaptureEnd = vi.fn();
+    const stopCapture = trackPointerDrag(parent, { onMove: onCaptureMove, onEnd: onCaptureEnd });
+    parent.dispatchEvent(makePointerEvent("pointerdown", { pointerId: 7, buttons: 1 }));
+    blocker.dispatchEvent(makePointerEvent("pointermove", { pointerId: 7, buttons: 1, clientX: 40 }));
+    expect(onCaptureMove).toHaveBeenCalledTimes(1);
+    blocker.dispatchEvent(makePointerEvent("pointerup", { pointerId: 7, buttons: 0 }));
+    expect(onCaptureEnd).toHaveBeenCalledTimes(1);
+    stopCapture();
+    parent.remove();
   });
 });
 
@@ -417,6 +482,7 @@ describe("trackDragOver", () => {
       const zone = document.createElement("div");
       const child = document.createElement("span");
       zone.append(child);
+      document.body.append(zone);
 
       // 1. onDrop without onOver -> dragover auto-prevents default
       const onEnter = vi.fn();
@@ -454,10 +520,17 @@ describe("trackDragOver", () => {
       zone.dispatchEvent(new Event("dragenter", { bubbles: true }));
       expect(onEnter).toHaveBeenCalledTimes(3);
 
-      // dragend resets depth to 0
-      zone.dispatchEvent(new Event("dragend", { bubbles: true }));
+      // dragend on document (external drag source) resets depth to 0 and fires onLeave when depth > 0
+      const dragSource = document.createElement("div");
+      document.body.append(dragSource);
+      dragSource.dispatchEvent(new Event("dragend", { bubbles: true }));
+      expect(onLeave).toHaveBeenCalledTimes(2);
+      // dragend when depth === 0 is a no-op
+      dragSource.dispatchEvent(new Event("dragend", { bubbles: true }));
+      expect(onLeave).toHaveBeenCalledTimes(2);
       zone.dispatchEvent(new Event("dragenter", { bubbles: true }));
       expect(onEnter).toHaveBeenCalledTimes(4);
+      dragSource.remove();
 
       v.dispose();
 
@@ -472,8 +545,9 @@ describe("trackDragOver", () => {
       zone.dispatchEvent(customOver);
       expect(onOver).toHaveBeenCalledWith(customOver);
       expect(customOver.defaultPrevented).toBe(false);
-      // Optional callbacks (onEnter / onLeave / onDrop) safely omitted
+      // Optional callbacks (onEnter / onLeave / onDrop) safely omitted, including dragend while depth > 0
       zone.dispatchEvent(new Event("dragenter", { bubbles: true }));
+      document.dispatchEvent(new Event("dragend", { bubbles: true }));
       zone.dispatchEvent(new Event("dragleave", { bubbles: true }));
       zone.dispatchEvent(new Event("drop", { bubbles: true }));
       stopCustom();
@@ -484,6 +558,16 @@ describe("trackDragOver", () => {
       zone.dispatchEvent(passiveOver);
       expect(passiveOver.defaultPrevented).toBe(false);
       stopHoverOnly();
+      zone.remove();
+
+      // 4. Non-Node EventTarget (ownerDocument == null) falls back to listening on target directly
+      const et = new EventTarget();
+      const onLeaveEt = vi.fn();
+      const stopEt = trackDragOver(et, { onLeave: onLeaveEt });
+      et.dispatchEvent(new Event("dragenter"));
+      et.dispatchEvent(new Event("dragend"));
+      expect(onLeaveEt).toHaveBeenCalledTimes(1);
+      stopEt();
     });
 
     expect(report.leaks).toEqual([]);

@@ -287,7 +287,7 @@ const select = el(
 
 ### Class Widgets (`viewScope`)
 
-Use `viewScope()` when a `class` widget owns its lifetime, uses `s.h`, and exposes instance methods:
+Use `viewScope()` when a `class` widget owns its lifetime, uses `s.h`, and exposes instance methods. If a class widget exposes a `DocumentFragment` as `el` (other than one adopted from `when`/`match`/`each`), register removal of its inserted nodes on `#s` so `dispose()` cleans up the DOM:
 
 ```ts
 import { writable, type Writable } from "@embra/reactivity";

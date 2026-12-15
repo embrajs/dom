@@ -4,7 +4,7 @@ import type { ElChild, ElementOf, ElProps, SvgAttrs, SvgElementOf, SvgTagName, T
 const dev_REACTIVITY_SYM = /* @__PURE__ */ Symbol.for("@embra/reactivity");
 
 function dev_isReadable(value: unknown): boolean {
-  return (value as Record<symbol, unknown> | null | undefined)?.[dev_REACTIVITY_SYM] === "v1";
+  return typeof (value as Record<symbol, unknown> | null | undefined)?.[dev_REACTIVITY_SYM] === "string";
 }
 
 function dev_assertChild(child: unknown, fnName: string): void {
