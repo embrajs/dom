@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.2.0-rc.1](https://github.com/embrajs/dom/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-12-15)
+
+### Bug Fixes
+
+* **dom:** harden fragment and focus handling ([72b77c0](https://github.com/embrajs/dom/commit/72b77c0a02894f1a531599dca9d3e12d6524afa9))
+
 ## 0.2.0-rc.0 (2026-12-13)
 
 ### Features
