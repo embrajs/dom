@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.2.0-rc.2](https://github.com/embrajs/dom/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-12-17)
+
+### Features
+
+* **build:** include package guide in declarations ([f99a141](https://github.com/embrajs/dom/commit/f99a141386e23bf6f52c65b66dace34416d508bd))
+* **types:** expose dynamic root marker globally ([ba301f2](https://github.com/embrajs/dom/commit/ba301f2c003c23902fae85a473b4abab12a95ca8))
+
 ## [0.2.0-rc.1](https://github.com/embrajs/dom/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-12-15)
 
 ### Bug Fixes
