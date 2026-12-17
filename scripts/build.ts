@@ -61,6 +61,12 @@ await buildDts({
 
 const dtsBundle = await readFile(join(outdir, "index.d.mts"), "utf8");
 assert(dtsBundle.includes("llms.txt"), "Package guide missing from index.d.mts");
+assert(
+  dtsBundle.includes('declare const dynamicRoot: EmbraDomTypeSymbols["DYNAMIC_ROOT"]') &&
+    dtsBundle.includes("readonly [dynamicRoot]: true") &&
+    dtsBundle.includes("readonly [dynamicRoot]?: never"),
+  "Global dynamicRoot symbol missing from index.d.mts",
+);
 
 const prodBundle = await readFile(join(outdir, "index.mjs"), "utf8");
 const devBundle = await readFile(join(outdir, "index.dev.mjs"), "utf8");

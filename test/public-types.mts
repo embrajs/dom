@@ -1,7 +1,17 @@
 // Compile against the packaged declarations after the build. Never executed.
 
 import { type Readable, writable } from "@embra/reactivity";
-import { bindAttr, bindValue, cls, each, match, type View, viewScope, when } from "../dist/index.mjs";
+import {
+  bindAttr,
+  bindValue,
+  cls,
+  type DynamicFragment,
+  each,
+  match,
+  type View,
+  viewScope,
+  when,
+} from "../dist/index.mjs";
 
 const s = viewScope();
 const label = writable("title"),
@@ -71,6 +81,8 @@ each(
   // @ts-expect-error Dynamic row roots are unsafe
   (row) => row.h(when(active, () => input)),
 );
+const _dynamicMarker: DynamicFragment[EmbraDomTypeSymbols["DYNAMIC_ROOT"]] = true;
+void _dynamicMarker;
 declare const page: Readable<null | (() => View<HTMLElement>)>;
 match(page, (branch, Page) => Page && branch.h(Page()));
 declare const state: Readable<{ status: "a"; name: string } | { status: "b"; count: number } | null>;
