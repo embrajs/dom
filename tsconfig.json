@@ -19,6 +19,6 @@
     "types": ["node"],
     "useDefineForClassFields": false
   },
-  "exclude": ["test/public-types.mts"],
+  "exclude": ["test/artifacts"],
   "include": ["src", "test", "scripts", "*.config.*"]
 }

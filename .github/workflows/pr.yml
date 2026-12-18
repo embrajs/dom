@@ -31,5 +31,8 @@ jobs:
       - name: Build 🔧
         run: npm run build
 
+      - name: Test Artifacts 📦
+        run: npm run test:artifacts
+
       - name: Test 🧪
         run: npm run test:ci

@@ -294,7 +294,7 @@ import { writable, type Writable } from "@embra/reactivity";
 import { bindValue, mount, type View, view, viewScope } from "@embra/dom";
 
 class SearchBox implements View<HTMLDivElement> {
-  readonly #s = viewScope({ name: "SearchBox" });
+  readonly #s = viewScope();
   readonly #query$: Writable<string>;
   readonly #input: HTMLInputElement;
   readonly el: HTMLDivElement;

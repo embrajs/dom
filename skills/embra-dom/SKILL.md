@@ -70,7 +70,7 @@ function SearchField() {
 
 // Stateful class widget with viewScope()
 class SearchBox implements View<HTMLDivElement> {
-  readonly #s = viewScope({ name: "SearchBox" });
+  readonly #s = viewScope();
   readonly #query$: Writable<string>;
   readonly #input: HTMLInputElement;
   readonly el: HTMLDivElement;

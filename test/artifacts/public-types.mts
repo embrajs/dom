@@ -1,17 +1,7 @@
 // Compile against the packaged declarations after the build. Never executed.
 
+import { bindAttr, bindValue, cls, type DynamicFragment, each, match, type View, viewScope, when } from "@embra/dom";
 import { type Readable, writable } from "@embra/reactivity";
-import {
-  bindAttr,
-  bindValue,
-  cls,
-  type DynamicFragment,
-  each,
-  match,
-  type View,
-  viewScope,
-  when,
-} from "../dist/index.mjs";
 
 const s = viewScope();
 const label = writable("title"),
