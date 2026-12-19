@@ -1,9 +1,3 @@
-/**
- * Full usage guide and AI agent reference: `node_modules/@embra/dom/llms.txt`.
- *
- * @packageDocumentation
- */
-
 export { bindAttr, bindChecked, bindClassToggle, bindProp, bindStyle, bindText, bindValue } from "./bind";
 export { cls } from "./cls";
 export { each, match, when } from "./control-flow";

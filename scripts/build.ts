@@ -15,6 +15,9 @@ const { name: packageName } = JSON.parse(await readFile(join(root, "package.json
 const cachePath = join(root, "mangle-cache.json");
 const mangleCache: Record<string, string | false> = JSON.parse(await readFile(cachePath, "utf8"));
 const minify = Boolean(process.env.MINIFY);
+const agentRef = `Full usage guide and AI agent reference: \`../llms.txt\` (\`node_modules/${packageName}/llms.txt\`).`;
+const jsBanner = `/** ${agentRef} */`;
+const dtsBanner = `/**\n * ${agentRef}\n *\n * @packageDocumentation\n */\n`;
 
 await rm(outdir, { recursive: true, force: true });
 
@@ -27,6 +30,7 @@ for (const [extension, isDev] of [
     entryPoints,
     outdir,
     outExtension: { ".js": extension },
+    banner: { js: jsBanner },
     bundle: true,
     format: "esm",
     platform: "neutral",
@@ -46,21 +50,18 @@ for (const [extension, isDev] of [
   Object.assign(mangleCache, result.mangleCache);
 }
 
-const entryHeader = (await readFile(entryPoints.index, "utf8")).match(/^\/\*\*[\s\S]*?\*\//)?.[0];
-assert(entryHeader, "Package guide comment missing from src/index.ts");
-
 await buildDts({
   entryPoints,
   outdir,
   exclude: [packageName],
   outputOptions: {
     entryFileNames: "[name].d.mts",
-    banner: `${entryHeader}\n\n`,
+    banner: dtsBanner,
   },
 });
 
 const dtsBundle = await readFile(join(outdir, "index.d.mts"), "utf8");
-assert(dtsBundle.includes("llms.txt"), "Package guide missing from index.d.mts");
+assert(dtsBundle.startsWith(dtsBanner), "Missing agent banner in index.d.mts");
 assert(
   dtsBundle.includes('declare const dynamicRoot: EmbraDomTypeSymbols["DYNAMIC_ROOT"]') &&
     dtsBundle.includes("readonly [dynamicRoot]: true") &&
@@ -70,7 +71,8 @@ assert(
 
 const prodBundle = await readFile(join(outdir, "index.mjs"), "utf8");
 const devBundle = await readFile(join(outdir, "index.dev.mjs"), "utf8");
-assert(!prodBundle.includes("llms.txt"), "Package guide leaked into index.mjs");
+assert(prodBundle.startsWith(jsBanner), "Missing agent banner in index.mjs");
+assert(devBundle.startsWith(jsBanner), "Missing agent banner in index.dev.mjs");
 assert(!/process\.env|__DEV__/.test(prodBundle), "Dev token leaked into index.mjs");
 assert(!/process\.env|__DEV__/.test(devBundle), "Unresolved env token leaked into index.dev.mjs");
 if (!minify) {
